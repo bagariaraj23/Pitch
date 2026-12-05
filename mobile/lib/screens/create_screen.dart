@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_config.dart';
 import '../services/api_service.dart';
 
 class CreateScreen extends StatefulWidget {
@@ -14,6 +15,7 @@ class CreateScreen extends StatefulWidget {
 class _CreateScreenState extends State<CreateScreen> {
   final _title = TextEditingController();
   final _who = TextEditingController();
+  final _email = TextEditingController();
   final _note = TextEditingController();
   String _type = 'FAREWELL';
   String _setting = 'OFFICE';
@@ -26,6 +28,7 @@ class _CreateScreenState extends State<CreateScreen> {
   void dispose() {
     _title.dispose();
     _who.dispose();
+    _email.dispose();
     _note.dispose();
     super.dispose();
   }
@@ -73,6 +76,12 @@ class _CreateScreenState extends State<CreateScreen> {
             onChanged: (value) => setState(() => _self = value),
           ),
           if (!_self) TextField(controller: _who, decoration: const InputDecoration(labelText: 'Who is it for')),
+          if (!_self)
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Their email', helperText: 'Only this account can claim the page. It is not shown publicly.'),
+            ),
           TextField(controller: _note, decoration: const InputDecoration(labelText: 'A line for the group')),
           const SizedBox(height: 12),
           _PrivacyTile(
@@ -104,6 +113,7 @@ class _CreateScreenState extends State<CreateScreen> {
                       final result = await context.read<ApiService>().postJson('/api/occasions', {
                         'title': _title.text.trim(),
                         'honoreeName': _self ? 'Me' : _who.text.trim(),
+                        if (!_self) 'honoreeEmail': _email.text.trim(),
                         'occasionType': _type,
                         'setting': _setting,
                         'note': _note.text,
@@ -111,6 +121,17 @@ class _CreateScreenState extends State<CreateScreen> {
                         'suggestedRupees': [200, 500, 1000],
                         'selfHonoree': _self,
                       });
+                      final token = result['receiverClaimToken'];
+                      if (token is String && context.mounted) {
+                        final link = '${AppConfig.apiBaseUrl}/o/${result['code']}?claim=$token';
+                        await showDialog<void>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            title: const Text('Private receiver link'),
+                            content: Text('Shown once. Send this only to the receiver.\n\n$link'),
+                          ),
+                        );
+                      }
                       if (context.mounted) context.go('/o/${result['code']}');
                     } catch (error) {
                       setState(() => _error = context.read<ApiService>().messageOf(error));

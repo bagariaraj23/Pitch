@@ -1,20 +1,26 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
-import { error, json } from "@/lib/http";
-import { rupeesToPaise } from "@/lib/money";
+import { blockedOrigin, error, fromError, json } from "@/lib/http";
+import { cleanText, parseChipRupees } from "@/lib/security";
 import { startContribution } from "@/lib/payments";
+import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
-  code: z.string().min(2),
-  amountRupees: z.number().positive().max(500000),
+  code: z.string().min(2).max(80),
+  amountRupees: z.number().int(),
   note: z.string().max(180).optional().default(""),
   itemId: z.string().uuid().nullable().optional(),
 });
 
 export async function POST(request: Request) {
+  const blocked = blockedOrigin(request);
+  if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to chip in.", 401);
+  if (!rateLimit(`chip:${viewer.id}:${clientAddress(request)}`, 20, 60 * 60 * 1000)) {
+    return error("Too many chip-ins. Try again later.", 429);
+  }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Enter an amount to chip in.");
 
@@ -34,12 +40,12 @@ export async function POST(request: Request) {
     const payment = await startContribution({
       occasionId: occasion.id,
       userId: viewer.id,
-      amountPaise: rupeesToPaise(parsed.data.amountRupees),
-      note: parsed.data.note,
+      amountPaise: parseChipRupees(parsed.data.amountRupees),
+      note: cleanText(parsed.data.note, 180),
       itemId: parsed.data.itemId ?? null,
     });
     return json(payment, 201);
   } catch (err) {
-    return error(err instanceof Error ? err.message : "Could not start the payment.", 502);
+    return fromError(err);
   }
 }

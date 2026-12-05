@@ -19,19 +19,22 @@ export function CreateOccasionForm() {
   const [note, setNote] = useState("");
   const [potPrivacy, setPotPrivacy] = useState<"NAMED" | "ANONYMOUS">("NAMED");
   const [selfHonoree, setSelfHonoree] = useState(false);
+  const [honoreeEmail, setHonoreeEmail] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [created, setCreated] = useState<{ code: string; receiverClaimToken: string | null } | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
     setError("");
     try {
-      const result = await api<{ code: string }>("/api/occasions", {
+      const result = await api<{ code: string; receiverClaimToken: string | null }>("/api/occasions", {
         method: "POST",
         body: JSON.stringify({
           title,
           honoreeName: selfHonoree ? "Me" : honoreeName,
+          honoreeEmail: selfHonoree ? undefined : honoreeEmail,
           occasionType,
           setting,
           note,
@@ -41,6 +44,10 @@ export function CreateOccasionForm() {
           selfHonoree,
         }),
       });
+      if (result.receiverClaimToken) {
+        setCreated(result);
+        return;
+      }
       router.push(`/o/${result.code}`);
       router.refresh();
     } catch (err) {
@@ -48,6 +55,31 @@ export function CreateOccasionForm() {
     } finally {
       setPending(false);
     }
+  }
+
+  if (created?.receiverClaimToken && typeof window !== "undefined") {
+    const claimLink = `${window.location.origin}/o/${created.code}?claim=${created.receiverClaimToken}`;
+    const publicLink = `${window.location.origin}/o/${created.code}`;
+    return (
+      <div className="mx-auto max-w-xl space-y-5 px-5 pb-20">
+        <p className="kicker">Send these separately</p>
+        <h1 className="text-5xl">Two links</h1>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">For the group</p>
+          <p className="break-all text-sm text-muted-foreground">{publicLink}</p>
+        </div>
+        <div className="space-y-2 rounded-2xl border p-4">
+          <p className="text-sm font-medium">Only for the receiver</p>
+          <p className="text-sm leading-6 text-muted-foreground">
+            This is shown once. Anyone with it can claim the page as the receiver and, on a named pot, see who paid.
+          </p>
+          <p className="break-all text-sm">{claimLink}</p>
+        </div>
+        <Button type="button" className="h-10 px-4" onClick={() => router.push(`/o/${created.code}`)}>
+          Open the occasion
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -76,6 +108,13 @@ export function CreateOccasionForm() {
         <div className="space-y-1.5">
           <Label htmlFor="who">Who is it for</Label>
           <Input id="who" value={honoreeName} onChange={(event) => setHonoreeName(event.target.value)} placeholder="Raghav" required className="h-10" />
+        </div>
+      )}
+      {!selfHonoree && (
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Their email</Label>
+          <Input id="email" type="email" value={honoreeEmail} onChange={(event) => setHonoreeEmail(event.target.value)} placeholder="raghav@example.com" required className="h-10" />
+          <p className="text-xs text-muted-foreground">Only this account, or the private link, can claim the page. The email is not shown on the occasion.</p>
         </div>
       )}
       <div className="space-y-1.5">

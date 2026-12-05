@@ -1,15 +1,6 @@
-import { getViewer } from "@/lib/auth";
-import { error, json } from "@/lib/http";
-import { confirmMock } from "@/lib/payments";
+import { error } from "@/lib/http";
 
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const viewer = await getViewer(request);
-  if (!viewer) return error("Sign in first.", 401);
-  const { id } = await context.params;
-  try {
-    await confirmMock(id, viewer.id);
-  } catch (err) {
-    return error(err instanceof Error ? err.message : "Could not record the payment.", 400);
-  }
-  return json({ ok: true });
+/** Kept so older clients get a clear refusal. This path never marks a chip-in paid. */
+export async function POST() {
+  return error("A chip-in is recorded only after Razorpay confirms the payment.", 410);
 }

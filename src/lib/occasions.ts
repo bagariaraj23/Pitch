@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
 import type { ItemKind, ItemPriority, OccasionSetting, OccasionType, PotPrivacy } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bandForAmount } from "@/lib/money";
 import { shortId, slugify, type PublicUser } from "@/lib/auth";
+import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { cleanText, hashToken, requireSafeHttpUrl, safeEqual, safeHttpUrl } from "@/lib/security";
 
 const person = { select: { id: true, handle: true, displayName: true } };
 
@@ -10,15 +13,20 @@ export type ViewerRole = "organizer" | "honoree" | "contributor" | "visitor";
 function accessFor(
   occasion: { organizerId: string; honoreeId: string | null },
   viewerId: string | null,
+  isMember: boolean,
 ) {
   const isOrganizer = Boolean(viewerId && viewerId === occasion.organizerId);
   const isHonoree = Boolean(viewerId && viewerId === occasion.honoreeId);
   let role: ViewerRole = "visitor";
-  if (!viewerId) role = "visitor";
-  else if (isHonoree) role = "honoree";
+  if (isHonoree) role = "honoree";
   else if (isOrganizer) role = "organizer";
-  else role = "contributor";
+  else if (viewerId && isMember) role = "contributor";
   return { role, isOrganizer, isHonoree };
+}
+
+function inviteMatches(storedHash: string | null, token: string | null | undefined) {
+  if (!storedHash || !token) return false;
+  return safeEqual(storedHash, hashToken(token));
 }
 
 export function privacyCopy(privacy: PotPrivacy, honoreeName: string) {
@@ -49,7 +57,7 @@ export async function ensureContributor(occasionId: string, userId: string, orga
   });
 }
 
-export async function getOccasionView(code: string, viewer: PublicUser | null) {
+export async function getOccasionView(code: string, viewer: PublicUser | null, claimToken?: string | null) {
   const occasion = await prisma.occasion.findUnique({
     where: { code },
     include: {
@@ -77,11 +85,14 @@ export async function getOccasionView(code: string, viewer: PublicUser | null) {
   });
   if (!occasion) return null;
 
-  if (viewer) {
-    await ensureContributor(occasion.id, viewer.id, occasion.organizerId, occasion.honoreeId);
-  }
+  const member = viewer
+    ? await prisma.occasionMember.findUnique({
+        where: { occasionId_userId: { occasionId: occasion.id, userId: viewer.id } },
+        select: { role: true },
+      })
+    : null;
 
-  const access = accessFor(occasion, viewer?.id ?? null);
+  const access = accessFor(occasion, viewer?.id ?? null, Boolean(member));
   const role = access.role;
   const paid = occasion.contributions;
   const totalPaise = paid.reduce((sum, row) => sum + row.amountPaise, 0);
@@ -94,7 +105,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null) {
     return {
       id: item.id,
       title: item.title,
-      url: item.url,
+      url: safeHttpUrl(item.url),
       note: item.note,
       amountPaise: item.amountPaise,
       priceBand: item.priceBand,
@@ -137,10 +148,19 @@ export async function getOccasionView(code: string, viewer: PublicUser | null) {
       }))
     : null;
 
+  const emailMatches = Boolean(
+    viewer && occasion.honoreeEmail && viewer.email.toLowerCase() === occasion.honoreeEmail,
+  );
+  const tokenMatches = inviteMatches(occasion.honoreeInviteHash, claimToken);
+  const canClaimHonoree = Boolean(viewer && !occasion.honoreeId && (emailMatches || tokenMatches));
+
   return {
     role,
     isOrganizer: access.isOrganizer,
     isHonoree: access.isHonoree,
+    canClaimHonoree,
+    invitePending: access.isOrganizer && !occasion.honoreeId,
+    receiverClaimToken: tokenMatches ? claimToken ?? null : null,
     privacy: privacyCopy(occasion.potPrivacy, occasion.honoreeName),
     occasion: {
       id: occasion.id,
@@ -207,6 +227,7 @@ export async function createOccasion(input: {
   suggestedPaise: number[];
   targetPaise: number | null;
   selfHonoree: boolean;
+  honoreeEmail: string | null;
 }) {
   const base = slugify(input.title);
   let code = base;
@@ -216,17 +237,25 @@ export async function createOccasion(input: {
     code = `${base}-${shortId()}`;
   }
 
+  const email = input.selfHonoree ? null : input.honoreeEmail?.trim().toLowerCase() || null;
+  if (!input.selfHonoree && !email) {
+    throw new ValidationError("Add the receiver’s email so only they can claim the page.");
+  }
+  const receiverClaimToken = email ? randomBytes(32).toString("base64url") : null;
+
   const occasion = await prisma.occasion.create({
     data: {
       code,
-      title: input.title.trim(),
+      title: cleanText(input.title, 80),
       occasionType: input.occasionType,
       setting: input.setting,
-      note: input.note.trim(),
+      note: cleanText(input.note, 400),
       eventAt: input.eventAt ? new Date(input.eventAt) : null,
       organizerId: input.organizerId,
       honoreeId: input.selfHonoree ? input.organizerId : null,
-      honoreeName: input.honoreeName.trim(),
+      honoreeName: cleanText(input.honoreeName, 60),
+      honoreeEmail: email,
+      honoreeInviteHash: receiverClaimToken ? hashToken(receiverClaimToken) : null,
       potPrivacy: input.potPrivacy,
       suggestedPaise: input.suggestedPaise,
       targetPaise: input.targetPaise,
@@ -236,7 +265,7 @@ export async function createOccasion(input: {
     },
   });
 
-  return occasion;
+  return { occasion, receiverClaimToken };
 }
 
 export async function addItem(input: {
@@ -253,9 +282,9 @@ export async function addItem(input: {
     data: {
       occasionId: input.occasionId,
       ownerId: input.ownerId,
-      title: input.title.trim(),
-      url: input.url.trim(),
-      note: input.note.trim(),
+      title: cleanText(input.title, 80),
+      url: requireSafeHttpUrl(input.url),
+      note: cleanText(input.note, 240),
       amountPaise: input.amountPaise,
       kind: input.kind,
       priority: input.priority,
@@ -268,28 +297,46 @@ export async function claimItem(itemId: string, userId: string) {
   return prisma.$transaction(async (tx) => {
     const item = await tx.wishlistItem.findUnique({ where: { id: itemId } });
     if (!item || item.status === "REMOVED") {
-      throw new Error("That gift is no longer on the list.");
+      throw new NotFoundError("That gift is no longer on the list.");
+    }
+    if (item.occasionId) {
+      const occasion = await tx.occasion.findUnique({ where: { id: item.occasionId }, select: { honoreeId: true, status: true } });
+      if (occasion?.status === "SETTLED") throw new ValidationError("This occasion is already wrapped up.");
+      if (occasion?.honoreeId === userId) throw new AuthorizationError("The receiver does not select their own gift.");
     }
     if (item.kind !== "EXCLUSIVE") {
-      throw new Error("Group gifts are funded by the pot, not claimed by one person.");
+      throw new ValidationError("Group gifts are funded by the pot, not claimed by one person.");
     }
     if (item.status !== "OPEN") {
-      throw new Error("Someone has already selected this gift.");
+      throw new ConflictError("Someone has already selected this gift.");
     }
     const active = await tx.claim.findFirst({ where: { itemId, status: "active" } });
     if (active) {
-      throw new Error("Someone has already selected this gift.");
+      throw new ConflictError("Someone has already selected this gift.");
     }
     await tx.claim.create({ data: { itemId, claimerId: userId, status: "active" } });
     await tx.wishlistItem.update({ where: { id: itemId }, data: { status: "CLAIMED" } });
+    if (item.occasionId) {
+      const occasion = await tx.occasion.findUnique({
+        where: { id: item.occasionId },
+        select: { organizerId: true, honoreeId: true },
+      });
+      if (occasion && userId !== occasion.organizerId && userId !== occasion.honoreeId) {
+        await tx.occasionMember.upsert({
+          where: { occasionId_userId: { occasionId: item.occasionId, userId } },
+          update: {},
+          create: { occasionId: item.occasionId, userId, role: "CONTRIBUTOR" },
+        });
+      }
+    }
   });
 }
 
 export async function releaseItem(itemId: string, userId: string, asOrganizer: boolean) {
   const claim = await prisma.claim.findFirst({ where: { itemId, status: "active" } });
-  if (!claim) throw new Error("This gift is not selected.");
+  if (!claim) throw new NotFoundError("This gift is not selected.");
   if (!asOrganizer && claim.claimerId !== userId) {
-    throw new Error("Only the person who selected this can put it back.");
+    throw new AuthorizationError("Only the person who selected this can put it back.");
   }
   await prisma.$transaction([
     prisma.claim.update({ where: { id: claim.id }, data: { status: "released" } }),
@@ -297,24 +344,74 @@ export async function releaseItem(itemId: string, userId: string, asOrganizer: b
   ]);
 }
 
-export async function markPaid(contributionId: string, paymentId?: string) {
-  const existing = await prisma.contribution.findUnique({ where: { id: contributionId } });
-  if (!existing) throw new Error("Contribution not found.");
-  if (existing.status === "paid") return existing;
+export async function markPaid(contributionId: string, paymentId: string) {
+  if (!paymentId) throw new ValidationError("A payment id is required.");
   return prisma.$transaction(async (tx) => {
-    const updated = await tx.contribution.update({
-      where: { id: contributionId },
-      data: { status: "paid", providerPaymentId: paymentId ?? existing.providerPaymentId },
+    const existing = await tx.contribution.findUnique({ where: { id: contributionId } });
+    if (!existing) throw new NotFoundError("Contribution not found.");
+    if (existing.status === "paid") return existing;
+    if (existing.status !== "pending") throw new ConflictError("This payment cannot be completed.");
+    if (existing.provider !== "razorpay") throw new ValidationError("This payment has to finish in Razorpay.");
+
+    const updated = await tx.contribution.updateMany({
+      where: { id: contributionId, status: "pending" },
+      data: { status: "paid", providerPaymentId: paymentId },
     });
+    if (updated.count !== 1) {
+      const again = await tx.contribution.findUnique({ where: { id: contributionId } });
+      if (again?.status === "paid") return again;
+      throw new ConflictError("This payment cannot be completed.");
+    }
     await tx.ledgerEntry.create({
       data: {
-        occasionId: updated.occasionId,
-        contributionId: updated.id,
+        occasionId: existing.occasionId,
+        contributionId: existing.id,
         entryType: "credit",
-        amountPaise: updated.amountPaise,
+        amountPaise: existing.amountPaise,
         note: "Chip-in captured",
       },
     });
-    return updated;
+    const occasion = await tx.occasion.findUnique({
+      where: { id: existing.occasionId },
+      select: { organizerId: true, honoreeId: true },
+    });
+    if (occasion && existing.contributorId !== occasion.organizerId && existing.contributorId !== occasion.honoreeId) {
+      await tx.occasionMember.upsert({
+        where: { occasionId_userId: { occasionId: existing.occasionId, userId: existing.contributorId } },
+        update: {},
+        create: { occasionId: existing.occasionId, userId: existing.contributorId, role: "CONTRIBUTOR" },
+      });
+    }
+    return tx.contribution.findUnique({ where: { id: contributionId } });
+  });
+}
+
+export async function claimHonoree(code: string, user: PublicUser, token?: string | null) {
+  const occasion = await prisma.occasion.findUnique({ where: { code } });
+  if (!occasion) throw new NotFoundError("That occasion link does not exist.");
+  if (occasion.honoreeId && occasion.honoreeId !== user.id) {
+    throw new ConflictError(`${occasion.honoreeName} is already the receiver.`);
+  }
+  if (occasion.honoreeId === user.id) return;
+
+  const emailMatches = Boolean(occasion.honoreeEmail && occasion.honoreeEmail === user.email.toLowerCase());
+  const tokenMatches = inviteMatches(occasion.honoreeInviteHash, token);
+  if (!emailMatches && !tokenMatches) {
+    throw new AuthorizationError("This page needs the private receiver link from the organizer.");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.occasion.updateMany({
+      where: { id: occasion.id, honoreeId: null },
+      data: { honoreeId: user.id, honoreeInviteHash: null },
+    });
+    if (updated.count !== 1) {
+      throw new ConflictError(`${occasion.honoreeName} is already the receiver.`);
+    }
+    await tx.occasionMember.upsert({
+      where: { occasionId_userId: { occasionId: occasion.id, userId: user.id } },
+      update: { role: user.id === occasion.organizerId ? "ORGANIZER" : "HONOREE" },
+      create: { occasionId: occasion.id, userId: user.id, role: "HONOREE" },
+    });
   });
 }

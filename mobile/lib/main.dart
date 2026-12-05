@@ -39,7 +39,10 @@ class _PitchAppState extends State<PitchApp> {
       GoRoute(path: '/me', builder: (_, _) => const ProfileScreen()),
       GoRoute(
         path: '/o/:code',
-        builder: (_, state) => OccasionScreen(code: state.pathParameters['code']!),
+        builder: (_, state) => OccasionScreen(
+          code: state.pathParameters['code']!,
+          claim: state.uri.queryParameters['claim'],
+        ),
       ),
     ],
   );

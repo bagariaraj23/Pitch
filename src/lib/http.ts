@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { ACCESS_COOKIE, REFRESH_COOKIE, toPublicUser, type PublicUser } from "@/lib/auth";
+import { AppError } from "@/lib/errors";
+import { assertBrowserOrigin } from "@/lib/security";
 
 const secure = process.env.NODE_ENV === "production";
 
@@ -30,8 +32,27 @@ export function error(message: string, status = 400) {
   return json({ error: message }, status);
 }
 
-export function withSession(body: unknown, accessToken: string, refreshToken: string) {
-  const response = json(body);
+export function blockedOrigin(request: Request) {
+  try {
+    assertBrowserOrigin(request);
+    return null;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Cross-site request blocked.";
+    const status = err instanceof AppError ? err.statusCode : 403;
+    return error(message, status);
+  }
+}
+
+export function fromError(err: unknown) {
+  if (err instanceof AppError) return error(err.message, err.statusCode);
+  if (err instanceof Error && err.message === "Sign-in is not configured.") {
+    return error("Sign-in is not configured.", 503);
+  }
+  return error("Something went wrong.", 500);
+}
+
+export function withSession(body: unknown, accessToken: string, refreshToken: string, status = 200) {
+  const response = json(body, status);
   const access = cookie(ACCESS_COOKIE, accessToken, 60 * 60 * 24);
   const refresh = cookie(REFRESH_COOKIE, refreshToken, 60 * 60 * 24 * 30);
   response.cookies.set(access.name, access.value, access.options);

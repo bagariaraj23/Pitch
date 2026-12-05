@@ -5,8 +5,19 @@ import { cookies } from "next/headers";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-const JWT_SECRET = process.env.JWT_SECRET?.trim() || randomBytes(32).toString("hex");
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET?.trim() || randomBytes(32).toString("hex");
+const secretGlobals = globalThis as typeof globalThis & { __pitchSecrets?: Record<string, string> };
+
+function signingSecret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET") {
+  const configured = process.env[name]?.trim();
+  if (configured && configured.length >= 32) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Sign-in is not configured.");
+  }
+  if (configured && configured.length >= 16) return configured;
+  secretGlobals.__pitchSecrets ??= {};
+  secretGlobals.__pitchSecrets[name] ??= randomBytes(32).toString("hex");
+  return secretGlobals.__pitchSecrets[name];
+}
 
 export interface JWTPayload {
   userId: string;
@@ -64,11 +75,11 @@ export function toPublicUser(user: {
 
 export class AuthService {
   static generateAccessToken(user: Pick<User, "id" | "email">) {
-    return jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: "24h" });
+    return jwt.sign({ userId: user.id, email: user.email }, signingSecret("JWT_SECRET"), { expiresIn: "24h" });
   }
 
   static generateRefreshToken(user: Pick<User, "id" | "email">) {
-    return jwt.sign({ userId: user.id, email: user.email }, JWT_REFRESH_SECRET, {
+    return jwt.sign({ userId: user.id, email: user.email }, signingSecret("JWT_REFRESH_SECRET"), {
       expiresIn: "30d",
       jwtid: randomUUID(),
     });
@@ -76,7 +87,7 @@ export class AuthService {
 
   static verifyAccessToken(token: string): JWTPayload | null {
     try {
-      return jwt.verify(token, JWT_SECRET) as JWTPayload;
+      return jwt.verify(token, signingSecret("JWT_SECRET")) as JWTPayload;
     } catch {
       return null;
     }
@@ -84,7 +95,7 @@ export class AuthService {
 
   static verifyRefreshToken(token: string): JWTPayload | null {
     try {
-      return jwt.verify(token, JWT_REFRESH_SECRET) as JWTPayload;
+      return jwt.verify(token, signingSecret("JWT_REFRESH_SECRET")) as JWTPayload;
     } catch {
       return null;
     }
@@ -98,30 +109,41 @@ export class AuthService {
     return bcrypt.compare(password, hash);
   }
 
+  static refreshHash(refreshToken: string) {
+    return createHash("sha256").update(refreshToken).digest("hex");
+  }
+
   static async storeRefreshToken(userId: string, refreshToken: string) {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30);
     await prisma.jWTRefreshToken.create({
-      data: { userId, refreshToken, expiresAt },
+      data: { userId, refreshToken: AuthService.refreshHash(refreshToken), expiresAt },
     });
   }
 
+  /** Deletes the stored hash. A second use of the same token finds nothing. */
   static async consumeRefreshToken(refreshToken: string) {
-    const row = await prisma.jWTRefreshToken.findUnique({
-      where: { refreshToken },
-      include: { user: true },
-    });
-    if (!row || row.expiresAt < new Date()) {
-      if (row) {
-        await prisma.jWTRefreshToken.delete({ where: { id: row.id } }).catch(() => undefined);
+    const hash = AuthService.refreshHash(refreshToken);
+    return prisma.$transaction(async (tx) => {
+      const row = await tx.jWTRefreshToken.findUnique({
+        where: { refreshToken: hash },
+        include: { user: true },
+      });
+      if (!row || row.expiresAt < new Date()) {
+        if (row) await tx.jWTRefreshToken.delete({ where: { id: row.id } });
+        return null;
       }
-      return null;
-    }
-    return row.user;
+      await tx.jWTRefreshToken.delete({ where: { id: row.id } });
+      return row.user;
+    });
   }
 
   static async revokeRefreshToken(refreshToken: string) {
-    await prisma.jWTRefreshToken.deleteMany({ where: { refreshToken } });
+    await prisma.jWTRefreshToken.deleteMany({ where: { refreshToken: AuthService.refreshHash(refreshToken) } });
+  }
+
+  static async revokeAllRefreshTokens(userId: string) {
+    await prisma.jWTRefreshToken.deleteMany({ where: { userId } });
   }
 }
 

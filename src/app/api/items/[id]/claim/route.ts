@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
-import { error, json } from "@/lib/http";
+import { blockedOrigin, error, fromError, json } from "@/lib/http";
 import { claimItem } from "@/lib/occasions";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const blocked = blockedOrigin(request);
+  if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to select a gift.", 401);
   const { id } = await context.params;
@@ -19,7 +21,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     await claimItem(id, viewer.id);
   } catch (err) {
-    return error(err instanceof Error ? err.message : "Could not select that gift.", 409);
+    return fromError(err);
   }
   return json({ ok: true });
 }

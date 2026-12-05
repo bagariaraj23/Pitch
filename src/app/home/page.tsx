@@ -13,11 +13,11 @@ export default async function YoursPage() {
       <h1 className="mt-2 text-5xl">{viewer ? `Hello, ${viewer.displayName.split(" ")[0]}` : "Your occasions"}</h1>
       {!viewer && (
         <p className="mt-3 text-sm text-muted-foreground">
-          <Link href="/login" className="underline underline-offset-4">Sign in</Link> to see the lists you belong to. Or open the sample farewell without an account.
+          <Link href="/login" className="underline underline-offset-4">Sign in</Link> to see the lists you belong to.
         </p>
       )}
       <ul className="mt-8">
-        {(occasions.length > 0 ? occasions : samples).map((occasion) => (
+        {occasions.map((occasion) => (
           <li key={occasion.code} className="border-b border-border py-4">
             <Link href={`/o/${occasion.code}`} className="flex items-baseline justify-between gap-4">
               <span>
@@ -31,28 +31,12 @@ export default async function YoursPage() {
           </li>
         ))}
       </ul>
+      {viewer && occasions.length === 0 && (
+        <p className="mt-8 text-sm text-muted-foreground">Nothing here yet. Start an occasion and share the link.</p>
+      )}
       <Link href="/occasions/new" className="mt-8 inline-flex text-sm underline underline-offset-4">
-        Start another
+        Start an occasion
       </Link>
     </main>
   );
 }
-
-const samples = [
-  {
-    code: "raghav-farewell",
-    title: "Raghav's farewell",
-    honoreeName: "Raghav",
-    occasionType: "FAREWELL",
-    potPrivacy: "NAMED",
-    totalPaise: 150000,
-  },
-  {
-    code: "aanya-thailand",
-    title: "Pitch in for Thailand",
-    honoreeName: "Aanya",
-    occasionType: "OTHER",
-    potPrivacy: "ANONYMOUS",
-    totalPaise: 350000,
-  },
-];

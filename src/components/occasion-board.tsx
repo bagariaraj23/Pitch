@@ -15,7 +15,7 @@ type Person = { displayName: string; handle: string };
 type Item = {
   id: string;
   title: string;
-  url: string;
+  url: string | null;
   note: string;
   amountPaise: number;
   priceBand: string;
@@ -31,6 +31,9 @@ type View = {
   role: string;
   isOrganizer: boolean;
   isHonoree: boolean;
+  canClaimHonoree: boolean;
+  invitePending: boolean;
+  receiverClaimToken: string | null;
   privacy: {
     tone: "named" | "anonymous";
     title: string;
@@ -93,13 +96,13 @@ export function OccasionBoard({ view }: { view: View }) {
 
   async function pay() {
     const rupees = Number(amount);
-    if (!Number.isFinite(rupees) || rupees <= 0) {
-      setError("Enter an amount.");
+    if (!Number.isInteger(rupees) || rupees < 10) {
+      setError("Enter whole rupees, at least ₹10.");
       return;
     }
     await run(async () => {
       const started = await api<{
-        mode: "mock" | "razorpay";
+        mode: "razorpay";
         contributionId: string;
         amountPaise: number;
         keyId?: string;
@@ -113,11 +116,6 @@ export function OccasionBoard({ view }: { view: View }) {
           itemId: goalId || null,
         }),
       });
-      if (started.mode === "mock") {
-        await api(`/api/contributions/${started.contributionId}/mock`, { method: "POST" });
-        setChipOpen(false);
-        return;
-      }
       await openRazorpay(started);
       setChipOpen(false);
     });
@@ -160,15 +158,27 @@ export function OccasionBoard({ view }: { view: View }) {
               Add a wish
             </Button>
           )}
-          {view.signedIn && !view.occasion.honoree && !view.isOrganizer && (
+          {view.canClaimHonoree && (
             <Button
               variant="outline"
               className="h-10 px-4"
               disabled={busy}
-              onClick={() => run(() => api(`/api/occasions/${view.occasion.code}/claim-honoree`, { method: "POST" }))}
+              onClick={() =>
+                run(() =>
+                  api(`/api/occasions/${view.occasion.code}/claim-honoree`, {
+                    method: "POST",
+                    body: JSON.stringify({ token: view.receiverClaimToken ?? undefined }),
+                  }),
+                )
+              }
             >
-              I am {view.occasion.honoreeName}
+              This page is for me
             </Button>
+          )}
+          {view.invitePending && (
+            <p className="w-full text-sm text-muted-foreground">
+              The receiver has not claimed this page yet. Only the private link you were shown at creation will let them in.
+            </p>
           )}
         </div>
         {error && <p className="mt-3 text-sm text-destructive">{error}</p>}

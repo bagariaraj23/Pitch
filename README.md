@@ -9,7 +9,7 @@ There are two clients on one API, in the same shape as a Next.js backend plus a 
 - **API** — Next.js route handlers, JWT access and refresh tokens
 - **Database** — PostgreSQL with Prisma
 - **Cache** — in-memory, and Upstash Redis when `REDIS_REST_URL` is set
-- **Payments** — Razorpay when keys are set, otherwise a demo capture so the pot still moves
+- **Payments** — Razorpay. A chip-in stays pending until Razorpay signs the payment. Nothing is marked paid without that.
 
 ## Privacy
 
@@ -20,20 +20,7 @@ Chip-ins are never shown to other gifters.
 
 A selected gift shows as **Selected** to everyone. Only the receiver sees the name of the person who selected it. The person who selected it sees “You selected this.”
 
-## Sample story
-
-Password for every sample person: `pitchdemo`
-
-| Person | Email | What to look at |
-| --- | --- | --- |
-| Ananya | ananya@pitch.app | Organizer of Raghav’s farewell. Sees the total, not the names. |
-| Raghav | raghav@pitch.app | Receiver. Sees who chipped in. |
-| Priya | priya@pitch.app | Selected the linen shirt. |
-| Kabir | kabir@pitch.app | Organizer of the anonymous Thailand fund. |
-| Aanya | aanya@pitch.app | Receiver of that fund. The breakdown stays hidden. |
-
-- Named pot: `/o/raghav-farewell`
-- Anonymous pot: `/o/aanya-thailand`
+The receiver is not an open button. The organizer sets their email, and Pitch shows a one-time private link. Only that email or that link can claim the page. On a named pot, claiming it is what reveals who paid.
 
 ## Run the website
 
@@ -44,7 +31,6 @@ docker compose -f docker-compose.dev.yml up -d
 cp .env.example .env
 npm install
 npx prisma migrate deploy
-npm run db:seed
 npm run dev
 ```
 
@@ -70,9 +56,9 @@ A phone on the same network should use your computer’s LAN address instead of 
 
 ## Payments
 
-Leave the Razorpay variables empty to use demo capture. The button still says Pay, and the ledger records the chip-in.
+Chip-ins are not recorded as paid until Razorpay confirms them. With the keys unset, the API refuses the payment and the pot does not move.
 
-To take real UPI or card payments, set:
+To take UPI or card payments, set:
 
 ```bash
 RAZORPAY_KEY_ID=

@@ -28,10 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.read<AuthProvider>();
     if (!auth.signedIn) {
       setState(() {
-        _rows = [
-          {'code': 'raghav-farewell', 'title': "Raghav's farewell", 'honoreeName': 'Raghav', 'potPrivacy': 'NAMED', 'totalPaise': 150000},
-          {'code': 'aanya-thailand', 'title': 'Pitch in for Thailand', 'honoreeName': 'Aanya', 'potPrivacy': 'ANONYMOUS', 'totalPaise': 350000},
-        ];
+        _rows = const [];
         _loading = false;
       });
       return;
@@ -72,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  Text(auth.signedIn ? 'Yours' : 'Open a sample', style: Theme.of(context).textTheme.headlineMedium),
+                  Text(auth.signedIn ? 'Yours' : 'Pitch', style: Theme.of(context).textTheme.headlineMedium),
                   if (_error.isNotEmpty) Text(_error),
                   if (_rows.isEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('No occasions yet.')),
                   for (final row in _rows)

@@ -1,4 +1,5 @@
 import type { ItemKind, PriceBand } from "@prisma/client";
+import { ValidationError } from "@/lib/errors";
 
 export function formatInr(paise: number) {
   const rupees = paise / 100;
@@ -10,7 +11,10 @@ export function formatInr(paise: number) {
 }
 
 export function rupeesToPaise(rupees: number) {
-  return Math.round(rupees * 100);
+  if (!Number.isInteger(rupees) || rupees < 0 || rupees > 1_000_000) {
+    throw new ValidationError("Use a whole number of rupees.");
+  }
+  return rupees * 100;
 }
 
 export function bandForAmount(paise: number, kind: ItemKind): PriceBand {

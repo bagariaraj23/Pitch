@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
-import { error, json } from "@/lib/http";
+import { blockedOrigin, error, fromError, json } from "@/lib/http";
 import { addItem } from "@/lib/occasions";
 import { rupeesToPaise } from "@/lib/money";
 
@@ -9,12 +9,14 @@ const bodySchema = z.object({
   title: z.string().trim().min(2).max(80),
   url: z.string().max(400).optional().default(""),
   note: z.string().max(240).optional().default(""),
-  amountRupees: z.number().positive().max(1000000),
+  amountRupees: z.number().int().min(1).max(1000000),
   kind: z.enum(["EXCLUSIVE", "GOAL"]).default("EXCLUSIVE"),
   priority: z.enum(["MUST", "NICE"]).default("NICE"),
 });
 
 export async function POST(request: Request, context: { params: Promise<{ code: string }> }) {
+  const blocked = blockedOrigin(request);
+  if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to add a wish.", 401);
   const { code } = await context.params;
@@ -27,7 +29,9 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Add a name and a price.");
 
-  const item = await addItem({
+  let item;
+  try {
+    item = await addItem({
     occasionId: occasion.id,
     ownerId: occasion.honoreeId ?? viewer.id,
     title: parsed.data.title,
@@ -37,5 +41,8 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
     kind: parsed.data.kind,
     priority: parsed.data.priority,
   });
+  } catch (err) {
+    return fromError(err);
+  }
   return json({ id: item.id }, 201);
 }

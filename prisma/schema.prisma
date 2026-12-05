@@ -53,9 +53,11 @@ model Occasion {
   eventAt        DateTime?       @map("event_at") @db.Date
   organizerId    String          @map("organizer_id")
   organizer      User            @relation("Organizer", fields: [organizerId], references: [id])
-  honoreeId      String?         @map("honoree_id")
-  honoree        User?           @relation("Honoree", fields: [honoreeId], references: [id])
-  honoreeName    String          @map("honoree_name")
+  honoreeId         String?  @map("honoree_id")
+  honoree           User?    @relation("Honoree", fields: [honoreeId], references: [id])
+  honoreeName       String   @map("honoree_name")
+  honoreeEmail      String?  @map("honoree_email")
+  honoreeInviteHash String?  @map("honoree_invite_hash")
   status         OccasionStatus  @default(OPEN)
   potPrivacy     PotPrivacy      @default(NAMED) @map("pot_privacy")
   suggestedPaise Int[]           @map("suggested_paise")
@@ -70,6 +72,7 @@ model Occasion {
 
   @@index([organizerId])
   @@index([honoreeId])
+  @@index([honoreeEmail])
   @@map("occasions")
 }
 
@@ -135,11 +138,11 @@ model Contribution {
   note              String       @default("")
   provider          String
   providerOrderId   String?      @unique @map("provider_order_id")
-  providerPaymentId String?      @map("provider_payment_id")
+  providerPaymentId String?      @unique @map("provider_payment_id")
   status            String       @default("pending")
   createdAt         DateTime     @default(now()) @map("created_at")
 
-  @@index([occasionId])
+  @@index([occasionId, status])
   @@index([contributorId])
   @@map("contributions")
 }
@@ -154,6 +157,7 @@ model LedgerEntry {
   note           String   @default("")
   createdAt      DateTime @default(now()) @map("created_at")
 
+  @@unique([contributionId])
   @@index([occasionId])
   @@map("ledger_entries")
 }

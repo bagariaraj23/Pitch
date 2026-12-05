@@ -12,7 +12,7 @@ export async function GET() {
   return json({
     ok: database === "ok",
     database,
-    payments: razorpayReady() ? "razorpay" : "mock",
+    payments: razorpayReady() ? "ready" : "off",
     cache: process.env.REDIS_REST_URL ? "redis" : "memory",
   });
 }

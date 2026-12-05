@@ -7,9 +7,10 @@ import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 
 class OccasionScreen extends StatefulWidget {
-  const OccasionScreen({super.key, required this.code});
+  const OccasionScreen({super.key, required this.code, this.claim});
 
   final String code;
+  final String? claim;
 
   @override
   State<OccasionScreen> createState() => _OccasionScreenState();
@@ -28,7 +29,11 @@ class _OccasionScreenState extends State<OccasionScreen> {
 
   Future<void> _load() async {
     try {
-      final data = await context.read<ApiService>().getJson('/api/occasions/${widget.code}');
+      final claim = widget.claim;
+      final path = claim == null
+          ? '/api/occasions/${widget.code}'
+          : '/api/occasions/${widget.code}?claim=${Uri.encodeQueryComponent(claim)}';
+      final data = await context.read<ApiService>().getJson(path);
       setState(() {
         _view = data;
         _loading = false;
@@ -96,6 +101,19 @@ class _OccasionScreenState extends State<OccasionScreen> {
           Text(inr(pot['totalPaise'] as num), style: Theme.of(context).textTheme.headlineMedium),
           Text('${pot['chipInCount']} chip-ins · names stay off this total'),
           const SizedBox(height: 12),
+          if (view['canClaimHonoree'] == true)
+            OutlinedButton(
+              onPressed: () => _act(() => context.read<ApiService>().postJson(
+                    '/api/occasions/${widget.code}/claim-honoree',
+                    {'token': view['receiverClaimToken']},
+                  )),
+              child: const Text('This page is for me'),
+            ),
+          if (view['invitePending'] == true)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('The receiver has not claimed this page. Only the private link from creation will let them in.'),
+            ),
           if (!isHonoree)
             FilledButton(
               onPressed: () {
@@ -254,9 +272,10 @@ class _OccasionScreenState extends State<OccasionScreen> {
         'amountRupees': rupees,
         'note': note.text,
       });
-      if (started['mode'] == 'mock') {
-        await api.postJson('/api/contributions/${started['contributionId']}/mock', {});
+      if (started['orderId'] == null) {
+        throw StateError('Payments are not connected yet.');
       }
+      throw StateError('Razorpay has the payment. Finish it on the website, then pull to refresh.');
     });
   }
 }

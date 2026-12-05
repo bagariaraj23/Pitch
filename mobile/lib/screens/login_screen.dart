@@ -20,13 +20,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String _error = '';
 
-  static const _samples = [
-    ('Ananya', 'ananya@pitch.app', 'organizer'),
-    ('Raghav', 'raghav@pitch.app', 'receiver'),
-    ('Priya', 'priya@pitch.app', 'selected the shirt'),
-    ('Aanya', 'aanya@pitch.app', 'anonymous trip'),
-  ];
-
   Future<void> _run(Future<void> Function() task) async {
     setState(() {
       _busy = true;
@@ -60,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Text(_signup ? 'Make a page' : 'Come back in', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
-          const Text('Same account as the website. Sample password is pitchdemo.'),
+          const Text('Same account as the website. A new password needs upper and lower case and a number.'),
           const SizedBox(height: 16),
           if (_signup) TextField(controller: _name, decoration: const InputDecoration(labelText: 'Your name')),
           TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email'), keyboardType: TextInputType.emailAddress),
@@ -76,18 +69,6 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(_signup ? 'Create account' : 'Sign in'),
           ),
           TextButton(onPressed: () => setState(() => _signup = !_signup), child: Text(_signup ? 'I already have an account' : 'I need an account')),
-          const SizedBox(height: 12),
-          Text('SAMPLE STORY', style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.4)),
-          for (final sample in _samples)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(sample.$1),
-              subtitle: Text(sample.$3),
-              trailing: OutlinedButton(
-                onPressed: _busy ? null : () => _run(() => auth.login(sample.$2, 'pitchdemo')),
-                child: const Text('Enter'),
-              ),
-            ),
         ],
       ),
     );

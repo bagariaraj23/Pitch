@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { error, json } from "@/lib/http";
+import { safeHttpUrl } from "@/lib/security";
 
 export async function GET(request: Request, context: { params: Promise<{ handle: string }> }) {
   const { handle } = await context.params;
@@ -31,7 +32,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
     return {
       id: item.id,
       title: item.title,
-      url: item.url,
+      url: safeHttpUrl(item.url),
       note: item.note,
       amountPaise: item.amountPaise,
       priceBand: item.priceBand,

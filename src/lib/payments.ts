@@ -1,6 +1,8 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { markPaid } from "@/lib/occasions";
+import { ExternalServiceError, NotFoundError, ValidationError } from "@/lib/errors";
+import { safeEqual } from "@/lib/security";
 
 export function razorpayReady() {
   return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
@@ -13,26 +15,21 @@ export async function startContribution(input: {
   note: string;
   itemId: string | null;
 }) {
-  const provider = razorpayReady() ? "razorpay" : "mock";
+  if (!razorpayReady()) {
+    throw new ExternalServiceError("Payments are not connected yet. A chip-in is not recorded until Razorpay confirms it.");
+  }
+
   const contribution = await prisma.contribution.create({
     data: {
       occasionId: input.occasionId,
       contributorId: input.userId,
       amountPaise: input.amountPaise,
-      note: input.note.trim(),
+      note: input.note,
       itemId: input.itemId,
-      provider,
+      provider: "razorpay",
       status: "pending",
     },
   });
-
-  if (provider === "mock") {
-    return {
-      mode: "mock" as const,
-      contributionId: contribution.id,
-      amountPaise: contribution.amountPaise,
-    };
-  }
 
   const keyId = process.env.RAZORPAY_KEY_ID as string;
   const keySecret = process.env.RAZORPAY_KEY_SECRET as string;
@@ -55,9 +52,16 @@ export async function startContribution(input: {
       where: { id: contribution.id },
       data: { status: "failed" },
     });
-    throw new Error("Razorpay could not start this payment.");
+    throw new ExternalServiceError("Razorpay could not start this payment.");
   }
-  const order = (await response.json()) as { id: string };
+  const order = (await response.json()) as { id?: string; amount?: number };
+  if (!order.id || order.amount !== contribution.amountPaise) {
+    await prisma.contribution.update({
+      where: { id: contribution.id },
+      data: { status: "failed" },
+    });
+    throw new ExternalServiceError("Razorpay returned an order we will not accept.");
+  }
   await prisma.contribution.update({
     where: { id: contribution.id },
     data: { providerOrderId: order.id },
@@ -71,31 +75,25 @@ export async function startContribution(input: {
   };
 }
 
-export async function confirmMock(contributionId: string, userId: string) {
-  const row = await prisma.contribution.findUnique({ where: { id: contributionId } });
-  if (!row || row.contributorId !== userId) throw new Error("Contribution not found.");
-  if (row.provider !== "mock") throw new Error("This payment has to finish in Razorpay.");
-  if (row.status === "paid") return row;
-  return markPaid(contributionId, `mock_${randomUUID()}`);
-}
-
 export function verifyRazorpaySignature(orderId: string, paymentId: string, signature: string) {
   const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!secret) return false;
+  if (!secret || !orderId || !paymentId || !signature) return false;
   const expected = createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest("hex");
-  return expected === signature;
+  return safeEqual(expected, signature);
 }
 
 export async function confirmRazorpay(input: {
   orderId: string;
   paymentId: string;
   signature: string;
+  userId: string;
 }) {
   if (!verifyRazorpaySignature(input.orderId, input.paymentId, input.signature)) {
-    throw new Error("Payment signature did not match.");
+    throw new ValidationError("Payment signature did not match.");
   }
   const row = await prisma.contribution.findUnique({ where: { providerOrderId: input.orderId } });
-  if (!row) throw new Error("We could not match that payment.");
+  if (!row || row.contributorId !== input.userId) throw new NotFoundError("We could not match that payment.");
+  if (row.provider !== "razorpay") throw new ValidationError("This payment has to finish in Razorpay.");
   return markPaid(row.id, input.paymentId);
 }
 
@@ -103,5 +101,5 @@ export function verifyWebhook(rawBody: string, signature: string | null) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret || !signature) return false;
   const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
-  return expected === signature;
+  return safeEqual(expected, signature);
 }

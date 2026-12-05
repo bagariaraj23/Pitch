@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { passwordError } from "./password-policy";
+import { hashToken, parseChipRupees, safeEqual, safeHttpUrl } from "./security";
+
+assert.equal(safeHttpUrl("javascript:alert(1)"), null);
+assert.equal(safeHttpUrl("data:text/html,hi"), null);
+assert.equal(safeHttpUrl("https://user:pass@shop.example/item"), null);
+assert.equal(safeHttpUrl("https://shop.example/item"), "https://shop.example/item");
+assert.equal(safeHttpUrl(""), null);
+
+assert.equal(parseChipRupees(10), 1000);
+assert.throws(() => parseChipRupees(9));
+assert.throws(() => parseChipRupees(10.5));
+assert.throws(() => parseChipRupees(500001));
+
+assert.equal(safeEqual("abc", "abc"), true);
+assert.equal(safeEqual("abc", "abd"), false);
+assert.equal(safeEqual("abc", "abcd"), false);
+
+assert.equal(hashToken("same").length, 64);
+assert.notEqual(hashToken("a"), hashToken("b"));
+
+assert.equal(passwordError("holiday1"), "Include an uppercase letter.");
+assert.equal(passwordError("Pitchdemo1"), null);
+
+console.log("security checks passed");

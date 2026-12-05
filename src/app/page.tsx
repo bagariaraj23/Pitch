@@ -13,11 +13,11 @@ export default function HomePage() {
             One link for a farewell, a birthday, a kitty, or a trip. They list what they want. You select a gift or chip in. The same present does not show up twice.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/o/raghav-farewell" className="inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm text-primary-foreground">
-              Open Raghav’s farewell
-            </Link>
-            <Link href="/occasions/new" className="inline-flex h-11 items-center rounded-lg border px-4 text-sm">
+            <Link href="/occasions/new" className="inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm text-primary-foreground">
               Start an occasion
+            </Link>
+            <Link href="/login" className="inline-flex h-11 items-center rounded-lg border px-4 text-sm">
+              Sign in
             </Link>
           </div>
         </div>
@@ -40,10 +40,7 @@ export default function HomePage() {
           </li>
         </ol>
         <p className="mt-10 text-sm text-muted-foreground">
-          There is a phone and web app on the same account. Sample sign-in lives on the{" "}
-          <Link href="/login" className="underline underline-offset-4">sign-in page</Link>
-          , password pitchdemo. An anonymous trip fund is at{" "}
-          <Link href="/o/aanya-thailand" className="underline underline-offset-4">Pitch in for Thailand</Link>.
+          The phone app and this website share one account. Make an occasion, then send the link.
         </p>
       </section>
     </main>
