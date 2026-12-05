@@ -28,6 +28,7 @@ model User {
   refreshTokens JWTRefreshToken[]
   organized     Occasion[]       @relation("Organizer")
   honored       Occasion[]       @relation("Honoree")
+  linkedLists   Occasion[]       @relation("LinkedProfile")
   memberships   OccasionMember[]
   items         WishlistItem[]
   claims        Claim[]
@@ -61,6 +62,8 @@ model Occasion {
   honoreeId         String?  @map("honoree_id")
   honoree           User?    @relation("Honoree", fields: [honoreeId], references: [id])
   honoreeName       String   @map("honoree_name")
+  linkedUserId      String?  @map("linked_user_id")
+  linkedUser        User?    @relation("LinkedProfile", fields: [linkedUserId], references: [id], onDelete: SetNull)
   honoreeEmail      String?  @map("honoree_email")
   honoreeInviteHash String?  @map("honoree_invite_hash")
   status         OccasionStatus  @default(OPEN)
@@ -78,6 +81,7 @@ model Occasion {
   @@index([organizerId])
   @@index([honoreeId])
   @@index([honoreeEmail])
+  @@index([linkedUserId])
   @@map("occasions")
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PotRing } from "@/components/pot-ring";
+import { Portrait } from "@/components/portrait";
 import { api } from "@/lib/client";
 import { BANDS, formatInr, occasionLabel } from "@/lib/money";
 
@@ -54,6 +56,7 @@ type View = {
     eventAt: string | null;
     honoreeName: string;
     honoree: Person | null;
+    linkedProfile: { handle: string; displayName: string; city: string; hasAvatar: boolean; likes: string } | null;
     organizer: Person;
     status: string;
     potPrivacy: "NAMED" | "ANONYMOUS";
@@ -145,6 +148,23 @@ export function OccasionBoard({ view }: { view: View }) {
         </p>
         <h1 className="mt-2 text-5xl leading-[0.95] md:text-6xl">{view.occasion.title}</h1>
         <p className="mt-3 text-lg text-muted-foreground">For {view.occasion.honoreeName}</p>
+        {view.occasion.linkedProfile && (
+          <Link href={`/u/${view.occasion.linkedProfile.handle}`} className="mt-4 flex max-w-xl items-center gap-3 rounded-2xl border p-3">
+            <Portrait
+              small
+              name={view.occasion.linkedProfile.displayName}
+              src={view.occasion.linkedProfile.hasAvatar ? `/api/users/${view.occasion.linkedProfile.handle}/avatar` : ""}
+            />
+            <span>
+              <span className="block text-sm font-medium">{view.occasion.linkedProfile.displayName}&apos;s page</span>
+              <span className="block text-sm text-muted-foreground">
+                {view.occasion.linkedProfile.likes
+                  ? `Likes ${view.occasion.linkedProfile.likes.slice(0, 140)}`
+                  : view.occasion.linkedProfile.city || "What they like, and what they would love to be given"}
+              </span>
+            </span>
+          </Link>
+        )}
         {view.occasion.note && <p className="mt-4 max-w-xl text-sm leading-6">{view.occasion.note}</p>}
         <RoleNote view={view} />
 
@@ -591,6 +611,7 @@ function RoleNote({ view }: { view: View }) {
     return (
       <p className="mt-4 max-w-xl text-sm leading-6">
         You organized this. Share this page with people who will give. You can see who claimed each product. {view.occasion.honoreeName} cannot.
+        {view.occasion.linkedProfile ? ` Their Pitch page is linked, so they can open this list while signed in.` : ""}
       </p>
     );
   }

@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client";
+import { Portrait } from "@/components/portrait";
 import { CELEBRATIONS, LIST_KINDS } from "@/lib/money";
+
+type FoundPerson = { handle: string; displayName: string; city: string; hasAvatar: boolean };
 
 type Kind = "GIFTS" | "SWAP" | "FUND";
 
@@ -22,6 +25,9 @@ export function CreateOccasionForm() {
   const [potPrivacy, setPotPrivacy] = useState<"NAMED" | "ANONYMOUS">("NAMED");
   const [selfHonoree, setSelfHonoree] = useState(false);
   const [honoreeEmail, setHonoreeEmail] = useState("");
+  const [personQuery, setPersonQuery] = useState("");
+  const [people, setPeople] = useState<FoundPerson[]>([]);
+  const [linked, setLinked] = useState<FoundPerson | null>(null);
   const [target, setTarget] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -29,6 +35,19 @@ export function CreateOccasionForm() {
 
   const gifts = kind === "GIFTS";
   const fund = kind === "FUND";
+
+  useEffect(() => {
+    if (!gifts || selfHonoree || linked || personQuery.trim().length < 2) {
+      setPeople([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void api<{ people: FoundPerson[] }>(`/api/users/search?q=${encodeURIComponent(personQuery.trim())}`)
+        .then((result) => setPeople(result.people))
+        .catch(() => setPeople([]));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [gifts, selfHonoree, linked, personQuery]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -42,7 +61,8 @@ export function CreateOccasionForm() {
         body: JSON.stringify({
           title,
           honoreeName: who,
-          honoreeEmail: gifts && !selfHonoree ? honoreeEmail : undefined,
+          honoreeEmail: gifts && !selfHonoree && !linked ? honoreeEmail : undefined,
+          linkedHandle: gifts && !selfHonoree ? linked?.handle : undefined,
           occasionType,
           setting: "PERSONAL",
           note,
@@ -141,13 +161,72 @@ export function CreateOccasionForm() {
           This list is for me. I will add what I want.
         </label>
       )}
-      {(!gifts || !selfHonoree) && (
-        <div className="space-y-1.5">
-          <Label htmlFor="who">{gifts ? "Who is it for" : fund ? "Who receives it" : "Group name, optional"}</Label>
-          <Input id="who" value={honoreeName} onChange={(event) => setHonoreeName(event.target.value)} placeholder={gifts ? "Their name" : ""} required={gifts} className="h-10" />
+      {gifts && !selfHonoree && (
+        <div className="space-y-2">
+          <Label htmlFor="find">Find them on Pitch</Label>
+          {linked ? (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border p-3">
+              <span className="inline-flex items-center gap-3 text-sm">
+                <Portrait small name={linked.displayName} src={linked.hasAvatar ? `/api/users/${linked.handle}/avatar` : ""} />
+                <span>
+                  <span className="block font-medium">{linked.displayName}</span>
+                  <span className="text-muted-foreground">{linked.city || "Their page will be linked"}</span>
+                </span>
+              </span>
+              <button
+                type="button"
+                className="text-sm underline-offset-4 hover:underline"
+                onClick={() => {
+                  setLinked(null);
+                  setPersonQuery("");
+                  setHonoreeName("");
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          ) : (
+            <>
+              <Input id="find" value={personQuery} onChange={(event) => setPersonQuery(event.target.value)} placeholder="Their name" className="h-10" />
+              {people.length > 0 && (
+                <ul className="overflow-hidden rounded-2xl border">
+                  {people.map((person) => (
+                    <li key={person.handle}>
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                        onClick={() => {
+                          setLinked(person);
+                          setHonoreeName(person.displayName);
+                          setPeople([]);
+                        }}
+                      >
+                        <Portrait small name={person.displayName} src={person.hasAvatar ? `/api/users/${person.handle}/avatar` : ""} />
+                        <span>
+                          <span className="block font-medium">{person.displayName}</span>
+                          <span className="text-muted-foreground">{person.city || person.handle}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {linked
+              ? "The list links to their page. They open it while signed in. You do not need their email, and it is not shown."
+              : "If they are not on Pitch yet, type their name and email below."}
+          </p>
         </div>
       )}
-      {gifts && !selfHonoree && (
+      {(!gifts || !selfHonoree) && !linked && (
+        <div className="space-y-1.5">
+          <Label htmlFor="who">{gifts ? "Who is it for" : fund ? "Who receives it" : "Group name, optional"}</Label>
+          <Input id="who" value={honoreeName} onChange={(event) => setHonoreeName(event.target.value)} placeholder={gifts ? "Their name" : ""} required={gifts && !linked} className="h-10" />
+        </div>
+      )}
+      {gifts && !selfHonoree && !linked && (
         <div className="space-y-1.5">
           <Label htmlFor="email">Their email</Label>
           <Input id="email" type="email" value={honoreeEmail} onChange={(event) => setHonoreeEmail(event.target.value)} required className="h-10" />

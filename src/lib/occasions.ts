@@ -63,6 +63,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
     include: {
       organizer: person,
       honoree: person,
+      linkedUser: { select: { handle: true, displayName: true, city: true, avatarType: true, likes: true } },
       items: {
         where: { status: { not: "REMOVED" } },
         orderBy: { createdAt: "asc" },
@@ -155,8 +156,9 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
     viewer && occasion.honoreeEmail && viewer.email.toLowerCase() === occasion.honoreeEmail,
   );
   const tokenMatches = inviteMatches(occasion.honoreeInviteHash, claimToken);
+  const profileMatches = Boolean(viewer && occasion.linkedUserId && viewer.id === occasion.linkedUserId);
   const canClaimHonoree = Boolean(
-    viewer && !access.isOrganizer && !occasion.honoreeId && (emailMatches || tokenMatches),
+    viewer && !access.isOrganizer && !occasion.honoreeId && (emailMatches || tokenMatches || profileMatches),
   );
 
   return {
@@ -179,6 +181,15 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
       eventAt: occasion.eventAt ? occasion.eventAt.toISOString().slice(0, 10) : null,
       honoreeName: occasion.honoreeName,
       honoree: occasion.honoree,
+      linkedProfile: occasion.linkedUser
+        ? {
+            handle: occasion.linkedUser.handle,
+            displayName: occasion.linkedUser.displayName,
+            city: occasion.linkedUser.city,
+            hasAvatar: Boolean(occasion.linkedUser.avatarType),
+            likes: occasion.linkedUser.likes,
+          }
+        : null,
       organizer: { displayName: occasion.organizer.displayName, handle: occasion.organizer.handle },
       status: occasion.status,
       potPrivacy: occasion.potPrivacy,
@@ -235,6 +246,7 @@ export async function createOccasion(input: {
   targetPaise: number | null;
   selfHonoree: boolean;
   honoreeEmail: string | null;
+  linkedHandle?: string | null;
 }) {
   const base = slugify(input.title);
   let code = base;
@@ -244,10 +256,30 @@ export async function createOccasion(input: {
     code = `${base}-${shortId()}`;
   }
 
-  const email = input.selfHonoree ? null : input.honoreeEmail?.trim().toLowerCase() || null;
+  let selfHonoree = input.selfHonoree;
+  let email = selfHonoree ? null : input.honoreeEmail?.trim().toLowerCase() || null;
+  let honoreeName = input.honoreeName;
+  let linkedUserId: string | null = null;
+  const handle = input.linkedHandle?.trim().toLowerCase();
+  if (handle && !selfHonoree) {
+    const linked = await prisma.user.findUnique({
+      where: { handle },
+      select: { id: true, email: true, displayName: true },
+    });
+    if (!linked) throw new NotFoundError("No one on Pitch uses that name. Add their email instead.");
+    if (linked.id === input.organizerId) {
+      selfHonoree = true;
+      email = null;
+      honoreeName = linked.displayName;
+    } else {
+      linkedUserId = linked.id;
+      email = linked.email;
+      honoreeName = linked.displayName;
+    }
+  }
   const groupList = input.occasionType === "SECRET_SANTA" || input.occasionType === "KITTY" || input.occasionType === "FUND" || input.occasionType === "TRIP_RETURN";
-  if (!input.selfHonoree && !email && !groupList) {
-    throw new ValidationError("Add the receiver’s email so only they can claim the page.");
+  if (!selfHonoree && !email && !groupList) {
+    throw new ValidationError("Add the receiver’s email, or pick their Pitch page, so only they can claim the list.");
   }
   const receiverClaimToken = email ? randomBytes(32).toString("base64url") : null;
 
@@ -260,15 +292,16 @@ export async function createOccasion(input: {
       note: cleanText(input.note, 400),
       eventAt: input.eventAt ? new Date(input.eventAt) : null,
       organizerId: input.organizerId,
-      honoreeId: input.selfHonoree ? input.organizerId : null,
-      honoreeName: cleanText(input.honoreeName, 60),
+      honoreeId: selfHonoree ? input.organizerId : null,
+      honoreeName: cleanText(honoreeName, 60),
+      linkedUserId,
       honoreeEmail: email,
       honoreeInviteHash: receiverClaimToken ? hashToken(receiverClaimToken) : null,
       potPrivacy: input.potPrivacy,
       suggestedPaise: input.suggestedPaise,
       targetPaise: input.targetPaise,
       members: {
-        create: [{ userId: input.organizerId, role: input.selfHonoree ? "HONOREE" : "ORGANIZER" }],
+        create: [{ userId: input.organizerId, role: selfHonoree ? "HONOREE" : "ORGANIZER" }],
       },
     },
   });
@@ -423,10 +456,11 @@ export async function claimHonoree(code: string, user: PublicUser, token?: strin
 
   const emailMatches = Boolean(occasion.honoreeEmail && occasion.honoreeEmail === user.email.toLowerCase());
   const tokenMatches = inviteMatches(occasion.honoreeInviteHash, token);
+  const profileMatches = occasion.linkedUserId === user.id;
   if (occasion.organizerId === user.id) {
     throw new AuthorizationError("You organized this list. Send the private link to the receiver, or start the list as your own.");
   }
-  if (!emailMatches && !tokenMatches) {
+  if (!emailMatches && !tokenMatches && !profileMatches) {
     throw new AuthorizationError("This page needs the private receiver link from the organizer.");
   }
 
