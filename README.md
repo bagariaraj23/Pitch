@@ -20,7 +20,7 @@ Chip-ins are never shown to other gifters.
 
 A selected gift shows as **Selected** to everyone. Only the receiver sees the name of the person who selected it. The person who selected it sees “You selected this.”
 
-The receiver is not an open button. The organizer sets their email, and Pitch shows a one-time private link. Only that email or that link can claim the page. On a named pot, claiming it is what reveals who paid.
+The receiver is not an open button. The organizer sets their email, and Pitch shows a one-time private link. Only that email or that link can claim the page, and the organizer cannot claim it themselves. After they join, signing in on the public page is enough. The organizer can make a new private link until then. The organizer sees who is bringing each gift. The receiver sees that a gift is taken, not who. On a named pot, only the receiver sees who paid.
 
 ## Run the website
 

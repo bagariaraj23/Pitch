@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -34,7 +34,9 @@ type View = {
   isOrganizer: boolean;
   isHonoree: boolean;
   canClaimHonoree: boolean;
+  claimLinkOpen: boolean;
   invitePending: boolean;
+  selfList: boolean;
   receiverClaimToken: string | null;
   privacy: {
     tone: "named" | "anonymous";
@@ -79,6 +81,15 @@ export function OccasionBoard({ view }: { view: View }) {
   const [pulling, setPulling] = useState(false);
   const [pullNote, setPullNote] = useState("");
   const [settleNote, setSettleNote] = useState("");
+  const [freshInvite, setFreshInvite] = useState("");
+
+  useEffect(() => {
+    if (!view.isHonoree) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("claim")) return;
+    url.searchParams.delete("claim");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  }, [view.isHonoree]);
 
   const goals = view.items.filter((item) => item.kind === "GOAL");
   const gifts = view.items.filter((item) => item.kind !== "GOAL");
@@ -133,18 +144,18 @@ export function OccasionBoard({ view }: { view: View }) {
           {view.occasion.eventAt ? ` · ${formatDay(view.occasion.eventAt)}` : ""}
         </p>
         <h1 className="mt-2 text-5xl leading-[0.95] md:text-6xl">{view.occasion.title}</h1>
-        <p className="mt-3 text-lg text-muted-foreground">
-          For {view.occasion.honoreeName}
-          {view.occasion.honoree ? "" : " — they can claim this page and add wishes"}
-        </p>
+        <p className="mt-3 text-lg text-muted-foreground">For {view.occasion.honoreeName}</p>
         {view.occasion.note && <p className="mt-4 max-w-xl text-sm leading-6">{view.occasion.note}</p>}
-        <p className="mt-3 text-xs text-muted-foreground">Organized by {view.occasion.organizer.displayName}. Share this page’s link.</p>
+        <RoleNote view={view} />
 
         <div className={`banner mt-6 ${anonymous ? "banner-anonymous" : "banner-named"}`}>
           <p className="kicker" style={{ color: "inherit", opacity: 0.75 }}>{view.privacy.title}</p>
           <p className="mt-1 text-sm leading-6">{view.privacy.body}</p>
-          {view.isOrganizer && <p className="mt-2 text-sm leading-6">{view.privacy.organizerLine}</p>}
-          {!view.isHonoree && view.signedIn && <p className="mt-2 text-sm leading-6">{view.privacy.gifterLine}</p>}
+          {view.isOrganizer && !view.isHonoree && <p className="mt-2 text-sm leading-6">{view.privacy.organizerLine}</p>}
+          {view.isHonoree && view.privacy.tone === "named" && (
+            <p className="mt-2 text-sm leading-6">You can see who paid and how much. Nobody else on this page can.</p>
+          )}
+          {!view.isHonoree && !view.isOrganizer && view.signedIn && <p className="mt-2 text-sm leading-6">{view.privacy.gifterLine}</p>}
         </div>
 
         <div className="mt-8">
@@ -159,35 +170,35 @@ export function OccasionBoard({ view }: { view: View }) {
           )}
           {(view.isHonoree || view.isOrganizer) && view.occasion.status === "OPEN" && (
             <Button variant="outline" className="h-10 px-4" onClick={() => setWishOpen(true)}>
-              Add a product
+              {view.selfList || view.isHonoree ? "Add something I want" : "Add a product"}
             </Button>
           )}
           {view.canClaimHonoree && (
             <Button
-              variant="outline"
               className="h-10 px-4"
               disabled={busy}
               onClick={() =>
-                run(() =>
-                  api(`/api/occasions/${view.occasion.code}/claim-honoree`, {
+                run(async () => {
+                  await api(`/api/occasions/${view.occasion.code}/claim-honoree`, {
                     method: "POST",
                     body: JSON.stringify({ token: view.receiverClaimToken ?? undefined }),
-                  }),
-                )
+                  });
+                  router.replace(`/o/${view.occasion.code}`);
+                })
               }
             >
-              This page is for me
+              This list is mine
             </Button>
           )}
-          {view.invitePending && (
-            <p className="w-full text-sm text-muted-foreground">
-              The receiver has not claimed this page yet. Only the private link you were shown at creation will let them in.
-            </p>
+          {!view.signedIn && view.claimLinkOpen && (
+            <Button className="h-10 px-4" onClick={() => { window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`; }}>
+              Sign in to keep this list
+            </Button>
           )}
         </div>
         {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
         {view.occasion.status === "SETTLED" && (
-          <p className="mt-4 text-sm">Wrapped up. {view.occasion.settlementNote}</p>
+          <p className="mt-4 text-sm">This list is closed. {view.occasion.settlementNote}</p>
         )}
 
         <div className="mt-10">
@@ -225,7 +236,13 @@ export function OccasionBoard({ view }: { view: View }) {
             </section>
           )}
           {view.items.length === 0 && (
-            <p className="mt-8 text-sm text-muted-foreground">No products yet. Paste a shop link and the gift shows up here.</p>
+            <p className="mt-8 text-sm text-muted-foreground">
+              {view.selfList || view.isHonoree
+                ? "Nothing here yet. Paste a shop link for something you would like."
+                : view.isOrganizer
+                  ? "Nothing here yet. You can add a few products, or wait for them to add their own after they join."
+                  : "No products yet. The person this is for adds what they would like."}
+            </p>
           )}
         </div>
       </div>
@@ -257,25 +274,59 @@ export function OccasionBoard({ view }: { view: View }) {
             <p className="mt-1 text-sm leading-6">This pot was set to anonymous. You can see the total, not who paid or how much each person gave.</p>
           </section>
         )}
+        {view.isOrganizer && !view.isHonoree && (
+          <section>
+            <p className="kicker">Who is bringing what</p>
+            <h2 className="mt-1 text-3xl">Gifts claimed</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              You can see who claimed each product, so two people do not buy the same thing. {view.occasion.honoreeName} sees that it is taken, not who is bringing it.
+            </p>
+          </section>
+        )}
+        {view.isOrganizer && view.invitePending && (
+          <section>
+            <p className="kicker">Private link</p>
+            <h2 className="mt-1 text-3xl">{view.occasion.honoreeName} has not joined</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              The first private link is shown only when you create the list, because Pitch stores it as a hash and cannot show it again. Make a new one if they have not joined yet. After they join, they just sign in.
+            </p>
+            {freshInvite ? (
+              <p className="mt-3 break-all text-sm">{freshInvite}</p>
+            ) : (
+              <Button
+                variant="outline"
+                className="mt-3 h-10"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const result = await api<{ receiverClaimToken: string }>(`/api/occasions/${view.occasion.code}/invite`, { method: "POST" });
+                    setFreshInvite(`${window.location.origin}/o/${view.occasion.code}?claim=${result.receiverClaimToken}`);
+                  })
+                }
+              >
+                Make a new private link
+              </Button>
+            )}
+          </section>
+        )}
         {view.isOrganizer && (
           <section>
-            <p className="kicker">Organizer</p>
-            <h2 className="mt-1 text-3xl">Wrap the pot</h2>
+            <p className="kicker">When the occasion is over</p>
+            <h2 className="mt-1 text-3xl">Close the list</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {anonymous
-                ? "Anonymous is on. You cannot see who paid what — only the total above."
-                : "The receiver sees the breakdown. You only see the total."}
+              Closing stops new gifts and new payments. The products stay on the page.
+              {anonymous ? " The pot is anonymous, so you still only see the total." : " You still only see the pot total. The receiver sees who paid, if you chose that."}
             </p>
             {view.occasion.status === "OPEN" && (
               <div className="mt-3 space-y-2">
-                <Textarea value={settleNote} onChange={(event) => setSettleNote(event.target.value)} placeholder="What did the money go toward?" />
+                <Textarea value={settleNote} onChange={(event) => setSettleNote(event.target.value)} placeholder="Optional note, such as where the money went" />
                 <Button
                   variant="outline"
                   className="h-10"
                   disabled={busy}
                   onClick={() => run(() => api(`/api/occasions/${view.occasion.code}/settle`, { method: "POST", body: JSON.stringify({ note: settleNote }) }))}
                 >
-                  Mark settled
+                  Close the list
                 </Button>
               </div>
             )}
@@ -459,10 +510,10 @@ function GiftRow({
 }) {
   const selected = item.status === "SELECTED";
   const label = item.youSelected
-    ? "You selected this"
+    ? "You are bringing this"
     : item.claimer
-      ? `Selected by ${item.claimer.displayName}`
-      : "Selected";
+      ? `Being brought by ${item.claimer.displayName}`
+      : "Taken";
 
   return (
     <li className={`gift ${selected ? "is-selected" : ""}`}>
@@ -511,6 +562,63 @@ function GiftRow({
         )
       )}
     </li>
+  );
+}
+
+function RoleNote({ view }: { view: View }) {
+  if (view.selfList) {
+    return (
+      <p className="mt-4 max-w-xl text-sm leading-6">
+        This is your list. Add what you would like to receive, then share this page. Friends claim a product so it is not bought twice. You see that it is taken. You do not see who is bringing it.
+      </p>
+    );
+  }
+  if (view.isHonoree) {
+    return (
+      <p className="mt-4 max-w-xl text-sm leading-6">
+        This list is yours. Add what you would like. You do not need the private link again. Sign in and open this page. You see what is taken, not who is bringing it.
+      </p>
+    );
+  }
+  if (view.isOrganizer && view.claimLinkOpen) {
+    return (
+      <p className="mt-4 max-w-xl text-sm leading-6">
+        This is the private link for {view.occasion.honoreeName}. Send it to them. Opening it while you are signed in does not make the list yours.
+      </p>
+    );
+  }
+  if (view.isOrganizer) {
+    return (
+      <p className="mt-4 max-w-xl text-sm leading-6">
+        You organized this. Share this page with people who will give. You can see who claimed each product. {view.occasion.honoreeName} cannot.
+      </p>
+    );
+  }
+  if (view.canClaimHonoree) {
+    return (
+      <p className="mt-4 max-w-xl text-sm leading-6">
+        This private link is for you. Confirm the list is yours. After that, sign in on this page. The link itself is not how you come back.
+      </p>
+    );
+  }
+  if (!view.signedIn && view.claimLinkOpen) {
+    return (
+      <p className="mt-4 max-w-xl text-sm leading-6">
+        This private link is for {view.occasion.honoreeName}. Sign in once to keep the list on that account. The same address, without the secret, is enough after that.
+      </p>
+    );
+  }
+  if (!view.signedIn) {
+    return (
+      <p className="mt-4 max-w-xl text-sm leading-6">
+        Sign in to claim a gift. A taken product stays taken for everyone else.
+      </p>
+    );
+  }
+  return (
+    <p className="mt-4 max-w-xl text-sm leading-6">
+      Claim a product that is still open, or chip in. You can see what you are bringing. You cannot see who else is.
+    </p>
   );
 }
 
