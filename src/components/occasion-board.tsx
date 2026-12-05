@@ -420,7 +420,7 @@ export function OccasionBoard({ view }: { view: View }) {
           <div className="space-y-1.5">
             <Label htmlFor="link">Product link</Label>
             <div className="flex gap-2">
-              <Input id="link" value={wish.url} onChange={(event) => setWish({ ...wish, url: event.target.value })} placeholder="https://" className="h-10" />
+              <Input id="link" value={wish.url} onChange={(event) => setWish({ ...wish, url: event.target.value })} placeholder="Blinkit, Flipkart, Amazon, Zepto…" className="h-10" />
               <Button
                 type="button"
                 variant="outline"
@@ -429,7 +429,7 @@ export function OccasionBoard({ view }: { view: View }) {
                 onClick={() => {
                   setPulling(true);
                   setPullNote("");
-                  void api<{ title: string; imageUrl: string; amountRupees: number | null; currency: string | null; merchant: string; url: string }>("/api/unfurl", {
+                  void api<{ title: string; imageUrl: string; amountRupees: number | null; currency: string | null; merchant: string; url: string; detail?: string }>("/api/unfurl", {
                     method: "POST",
                     body: JSON.stringify({ url: wish.url }),
                   })
@@ -442,7 +442,9 @@ export function OccasionBoard({ view }: { view: View }) {
                         imageUrl: product.imageUrl,
                         merchant: product.merchant,
                       }));
-                      if (!product.amountRupees) {
+                      if (product.detail) {
+                        setPullNote(product.detail);
+                      } else if (!product.amountRupees) {
                         setPullNote(
                           product.currency && product.currency !== "INR"
                             ? `The shop lists this in ${product.currency}. Enter the price in rupees.`

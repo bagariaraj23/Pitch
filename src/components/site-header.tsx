@@ -14,6 +14,9 @@ export async function SiteHeader() {
         <Link href="/home" className="text-muted-foreground hover:text-foreground">
           Yours
         </Link>
+        <Link href="/people" className="text-muted-foreground hover:text-foreground">
+          People
+        </Link>
         <Link href="/occasions/new" className="text-muted-foreground hover:text-foreground">
           New
         </Link>

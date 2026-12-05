@@ -38,6 +38,7 @@ export const publicUserSelect = {
   birthdayDay: true,
   birthdayMonth: true,
   avatarType: true,
+  listed: true,
   createdAt: true,
 } as const;
 
@@ -57,6 +58,7 @@ export type PublicUser = {
   birthdayDay: number | null;
   birthdayMonth: number | null;
   hasAvatar: boolean;
+  listed: boolean;
 };
 
 export function toPublicUser(user: {
@@ -74,6 +76,7 @@ export function toPublicUser(user: {
   birthdayMonth: number | null;
   avatarType?: string;
   hasAvatar?: boolean;
+  listed?: boolean;
 }): PublicUser {
   return {
     id: user.id,
@@ -89,6 +92,7 @@ export function toPublicUser(user: {
     birthdayDay: user.birthdayDay,
     birthdayMonth: user.birthdayMonth,
     hasAvatar: user.hasAvatar ?? Boolean(user.avatarType),
+    listed: user.listed ?? true,
   };
 }
 
