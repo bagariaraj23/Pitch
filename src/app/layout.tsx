@@ -10,6 +10,7 @@ const sans = Figtree({
 
 const display = Fraunces({
   subsets: ["latin"],
+  axes: ["SOFT", "opsz"],
   variable: "--font-display",
 });
 

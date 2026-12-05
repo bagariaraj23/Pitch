@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { LivingLine } from "@/components/living-line";
+import { NoteTable } from "@/components/note-table";
+import { PaperCard } from "@/components/paper-card";
 
 export default function HomePage() {
   return (
@@ -6,9 +9,10 @@ export default function HomePage() {
       <section className="mx-auto grid min-h-[calc(100svh-5rem)] w-full max-w-5xl items-center gap-10 px-5 pb-16 md:grid-cols-[1.15fr_0.85fr]">
         <div className="page-enter">
           <p className="kicker">For the people who already know you</p>
-          <h1 className="mt-3 max-w-xl text-6xl leading-[0.92] md:text-7xl">
-            Give the thing they actually asked for.
-          </h1>
+          <LivingLine
+            text="Give the thing they actually asked for."
+            className="mt-3 max-w-xl text-6xl leading-[0.92] md:text-7xl"
+          />
           <p className="mt-5 max-w-md text-lg leading-7 text-muted-foreground">
             One link for a farewell, a birthday, a kitty, or a trip. They list what they want. You select a gift or chip in. The same present does not show up twice.
           </p>
@@ -22,6 +26,11 @@ export default function HomePage() {
           </div>
         </div>
         <Invitation />
+      </section>
+      <section className="mx-auto max-w-5xl px-5 pb-16">
+        <p className="kicker">On the table</p>
+        <h2 className="mt-2 max-w-md text-4xl leading-none">Lift a note. The rule is the same on every one.</h2>
+        <NoteTable />
       </section>
       <section className="mx-auto max-w-5xl px-5 pb-20">
         <hr className="rule" />
@@ -49,9 +58,10 @@ export default function HomePage() {
 
 function Invitation() {
   return (
+    <PaperCard>
     <div className="page-enter relative mx-auto w-full max-w-sm">
       <div className="absolute -left-6 top-8 h-40 w-40 rounded-full border border-primary/30" aria-hidden />
-      <div className="relative border border-foreground/15 bg-card/80 px-6 py-7 backdrop-blur-sm">
+      <div className="relative border border-foreground/15 bg-card/80 px-6 py-7 shadow-[0_18px_40px_-28px_oklch(0.27_0.03_155)] backdrop-blur-sm">
         <p className="kicker">Farewell · Office</p>
         <p className="display mt-3 text-4xl leading-none">Raghav’s farewell</p>
         <p className="mt-2 text-sm text-muted-foreground">For Raghav · 18 December</p>
@@ -67,5 +77,6 @@ function Invitation() {
         <p className="mt-6 text-xs text-muted-foreground">The pot shows a total. It does not show who paid.</p>
       </div>
     </div>
+    </PaperCard>
   );
 }
