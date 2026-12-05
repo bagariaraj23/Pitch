@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { ProfileEditor } from "@/components/profile-editor";
+import { publicImageUrl } from "@/lib/item-image";
 import { safeHttpUrl } from "@/lib/security";
 
 export default async function MePage() {
@@ -20,7 +21,7 @@ export default async function MePage() {
           id: wish.id,
           title: wish.title,
           url: safeHttpUrl(wish.url) ?? "",
-          imageUrl: safeHttpUrl(wish.imageUrl) ?? "",
+          imageUrl: publicImageUrl(wish),
           merchant: wish.merchant,
           note: wish.note,
           amountPaise: wish.amountPaise,

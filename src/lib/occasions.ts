@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { bandForAmount, hidesClaimer } from "@/lib/money";
 import { shortId, slugify, type PublicUser } from "@/lib/auth";
 import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { publicImageUrl } from "@/lib/item-image";
 import { cleanText, hashToken, requireSafeHttpUrl, safeEqual, safeHttpUrl } from "@/lib/security";
 
 const person = { select: { id: true, handle: true, displayName: true } };
@@ -108,7 +109,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
       id: item.id,
       title: item.title,
       url: safeHttpUrl(item.url),
-      imageUrl: safeHttpUrl(item.imageUrl),
+      imageUrl: publicImageUrl(item),
       merchant: item.merchant,
       note: item.note,
       amountPaise: item.amountPaise,
@@ -327,7 +328,7 @@ export async function addItem(input: {
       ownerId: input.ownerId,
       title: cleanText(input.title, 80),
       url: requireSafeHttpUrl(input.url),
-      imageUrl: requireSafeHttpUrl(input.imageUrl),
+      imageUrl: input.imageUrl,
       merchant: cleanText(input.merchant, 80),
       note: cleanText(input.note, 240),
       amountPaise: input.amountPaise,

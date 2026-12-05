@@ -11,6 +11,7 @@ import { BIRTHDAY_MONTHS } from "@/lib/profile";
 import { formatInr } from "@/lib/money";
 import type { ShelfWish } from "@/components/shelf";
 import { Portrait } from "@/components/portrait";
+import { ProductPicture, uploadItemPhoto, useLocalPhoto } from "@/components/product-picture";
 
 type User = {
   displayName: string;
@@ -33,6 +34,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
   const [form, setForm] = useState(user);
   const [photoTick, setPhotoTick] = useState(0);
   const [wish, setWish] = useState({ title: "", amount: "", note: "", url: "", imageUrl: "", merchant: "" });
+  const photo = useLocalPhoto();
   const [pulling, setPulling] = useState(false);
   const [pullNote, setPullNote] = useState("");
   const [message, setMessage] = useState("");
@@ -188,7 +190,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
         <p className="kicker">On your shelf</p>
         <h2 className="text-4xl">Things I’d love</h2>
         <p className="text-sm leading-6 text-muted-foreground">
-          Paste a shop link or type the product. These stay on your page. They do not start a list, and friends see when one is taken, not who is bringing it.
+          Paste a shop link or type the product. When the shop sends a picture, it is kept here. When it doesn't, add a photo of your own. These stay on your page. They do not start a list, and friends see when one is taken, not who is bringing it.
         </p>
         <div className="flex gap-2">
           <Input
@@ -217,7 +219,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
                     merchant: product.merchant || "",
                     amount: product.amountRupees ? String(product.amountRupees) : current.amount,
                   }));
-                  setPullNote(product.detail || (product.amountRupees ? "Filled in from the link." : "Got the name. Add the price in rupees."));
+                  setPullNote(product.detail || (product.imageUrl ? "Filled in from the link, including the photo." : product.amountRupees ? "Filled in from the link." : "Got the name. Add the price in rupees."));
                 })
                 .catch((err: unknown) => {
                   setPullNote(err instanceof Error ? err.message : "Could not read that link. Type the product instead.");
@@ -228,20 +230,26 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
             {pulling ? "Reading" : "Fetch"}
           </Button>
         </div>
-        {(wish.imageUrl || wish.title) && (
+        {(wish.imageUrl || wish.title || photo.localUrl) && (
           <div className="flex gap-3 rounded-xl border p-3">
-            {wish.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={wish.imageUrl} alt="" className="gift-thumb" />
-            ) : (
-              <div className="gift-thumb" />
-            )}
+            <ProductPicture src={photo.localUrl || wish.imageUrl} />
             <div>
               <p className="text-sm font-medium">{wish.title || "Product"}</p>
               {wish.merchant && <p className="text-xs text-muted-foreground">{wish.merchant}</p>}
             </div>
           </div>
         )}
+        <label className="block text-sm">
+          Photo
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            key={photo.generation}
+            className="mt-1 block w-full text-sm"
+            onChange={(event) => photo.choose(event.target.files?.[0] ?? null)}
+          />
+        </label>
+        <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP, under 1.2 MB. Use this when the shop doesn't send a thumbnail.</p>
         {pullNote && <p className="text-sm text-muted-foreground">{pullNote}</p>}
         <Field label="Name" value={wish.title} onChange={(value) => setWish({ ...wish, title: value })} />
         <Field label="Price in rupees" value={wish.amount} onChange={(value) => setWish({ ...wish, amount: value })} />
@@ -253,7 +261,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
           onClick={async () => {
             setError("");
             try {
-              await api("/api/users/me/wishes", {
+              const created = await api<{ wish: { id: string } }>("/api/users/me/wishes", {
                 method: "POST",
                 body: JSON.stringify({
                   title: wish.title,
@@ -264,7 +272,9 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
                   merchant: wish.merchant,
                 }),
               });
+              if (photo.file) await uploadItemPhoto(created.wish.id, photo.file);
               setWish({ title: "", amount: "", note: "", url: "", imageUrl: "", merchant: "" });
+              photo.reset();
               setPullNote("");
               setMessage("Added to your shelf.");
               router.refresh();
@@ -279,12 +289,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
           {wishes.map((item) => (
             <li key={item.id} className="gift">
               <div className="gift-card">
-                {item.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.imageUrl} alt="" className="gift-thumb" />
-                ) : (
-                  <div className="gift-thumb" aria-hidden />
-                )}
+                <ProductPicture src={item.imageUrl} />
                 <div>
                   <p className="font-medium">{item.title}</p>
                   <p className="text-sm text-muted-foreground">

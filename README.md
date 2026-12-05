@@ -28,7 +28,9 @@ A signed-in person has a page at `/u/their-handle` before anyone makes an occasi
 
 People (`/people`, signed in) lists friends from lists you already share, then other pages that have been filled in. A person can untick “Show my page on People”. The direct link still opens the page, and someone making a list can still find them by name.
 
-Pasting a product link from Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other shops Pitch knows fills the name, photo, and price when that shop sends a normal page preview. Those shops often refuse an automated request. When they do, Pitch takes the product name from the link, keeps the link so it still opens the product, and asks you to check the name and type the price. The same paste works on a person’s shelf and when adding a product to a list.
+Pasting a product link fills the name, photo, and price when that shop sends a normal page preview. Pitch then downloads the photo, checks that it is a JPEG, PNG, or WebP, strips location data, and keeps its own copy so the thumbnail still shows later. The same paste works on a person’s shelf and when adding a product to a list.
+
+Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other large shops usually answer a server with a bot check. The shareable link has the product name in the address and no picture. A browser on this machine hits the same wall. In that case Pitch keeps the name and the link, and you add a photo of your own (under 1.2 MB). Profile photos work the same way: the file is checked, location data is removed, and Pitch serves it. There is no Cloudinary account in this app. Cloudinary in a travel app signs an upload the phone sends itself; it does not fetch a shop’s product image.
 
 ## Run the website
 

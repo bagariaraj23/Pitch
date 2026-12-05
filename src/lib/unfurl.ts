@@ -36,7 +36,7 @@ export function isPrivateAddress(ip: string) {
   return false;
 }
 
-async function assertPublicUrl(raw: string) {
+export async function assertPublicUrl(raw: string) {
   const safe = safeHttpUrl(raw);
   if (!safe) throw new ValidationError("Links have to start with http:// or https://.");
   const url = new URL(safe);
@@ -150,7 +150,7 @@ export function parseProductHtml(html: string, pageUrl: string): UnfurledProduct
   const currency = (jsonCurrency || meta(html, "product:price:currency") || meta(html, "og:price:currency") || "").toUpperCase() || null;
   const amountRupees = rupeesFromPrice(jsonPrice || meta(html, "product:price:amount") || meta(html, "og:price:amount"), currency);
   const host = new URL(pageUrl).hostname.replace(/^www\./, "");
-  const imageUrl = absoluteUrl(image, pageUrl);
+  const imageUrl = absoluteUrl(image, pageUrl).replace(/^http:\/\//, "https://");
 
   const knownShop = shopName(host);
   return {
@@ -221,7 +221,7 @@ export function fallbackProduct(raw: string): UnfurledProduct | null {
     currency: null,
     merchant: merchant.slice(0, 80),
     partial: true,
-    detail: `${merchant} didn't send a photo or a price. The name comes from the link. Check it, add the price, and the link still opens the product.`,
+    detail: `${merchant} didn't include a photo or a price. The link has the name, not the picture. Add a photo if you have one, type the price, and the link still opens the product.`,
   };
 }
 

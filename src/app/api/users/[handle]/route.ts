@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { error, json } from "@/lib/http";
+import { publicImageUrl } from "@/lib/item-image";
 import { safeHttpUrl } from "@/lib/security";
 
 export async function GET(request: Request, context: { params: Promise<{ handle: string }> }) {
@@ -34,7 +35,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
       title: item.title,
       url: safeHttpUrl(item.url),
       note: item.note,
-      imageUrl: safeHttpUrl(item.imageUrl),
+      imageUrl: publicImageUrl(item),
       merchant: item.merchant,
       amountPaise: item.amountPaise,
       priceBand: item.priceBand,

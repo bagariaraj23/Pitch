@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PotRing } from "@/components/pot-ring";
 import { Portrait } from "@/components/portrait";
 import { api } from "@/lib/client";
+import { ProductPicture, uploadItemPhoto, useLocalPhoto } from "@/components/product-picture";
 import { BANDS, formatInr, occasionLabel } from "@/lib/money";
 
 type Person = { displayName: string; handle: string };
@@ -81,6 +82,7 @@ export function OccasionBoard({ view }: { view: View }) {
   const [note, setNote] = useState("");
   const [goalId, setGoalId] = useState<string>("");
   const [wish, setWish] = useState({ title: "", amount: "", note: "", kind: "EXCLUSIVE", url: "", imageUrl: "", merchant: "" });
+  const photo = useLocalPhoto();
   const [pulling, setPulling] = useState(false);
   const [pullNote, setPullNote] = useState("");
   const [settleNote, setSettleNote] = useState("");
@@ -415,7 +417,7 @@ export function OccasionBoard({ view }: { view: View }) {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add a product</DialogTitle>
-            <DialogDescription>Paste a shop link. Pitch fills in the name, photo, and price. You can correct any of it.</DialogDescription>
+            <DialogDescription>Paste a shop link. When the shop sends a preview, the name, photo, and price fill in. If it doesn't send a photo, add one. You can correct any of it.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="link">Product link</Label>
@@ -462,14 +464,9 @@ export function OccasionBoard({ view }: { view: View }) {
               </Button>
             </div>
           </div>
-          {(wish.imageUrl || wish.title) && (
+          {(wish.imageUrl || wish.title || photo.localUrl) && (
             <div className="flex gap-3 rounded-xl border p-3">
-              {wish.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={wish.imageUrl} alt="" className="gift-thumb" />
-              ) : (
-                <div className="gift-thumb" />
-              )}
+              <ProductPicture src={photo.localUrl || wish.imageUrl} />
               <div>
                 <p className="text-sm font-medium">{wish.title || "Product"}</p>
                 {wish.merchant && <p className="text-xs text-muted-foreground">{wish.merchant}</p>}
@@ -477,6 +474,16 @@ export function OccasionBoard({ view }: { view: View }) {
               </div>
             </div>
           )}
+          <label className="block text-sm">
+            Photo
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              key={photo.generation}
+              className="mt-1 block w-full text-sm"
+              onChange={(event) => photo.choose(event.target.files?.[0] ?? null)}
+            />
+          </label>
           {pullNote && <p className="text-sm text-muted-foreground">{pullNote}</p>}
           <div className="space-y-1.5">
             <Label htmlFor="title">Name</Label>
@@ -495,7 +502,7 @@ export function OccasionBoard({ view }: { view: View }) {
             className="h-10"
             disabled={busy}
             onClick={() => run(async () => {
-              await api(`/api/occasions/${view.occasion.code}/items`, {
+              const created = await api<{ id: string }>(`/api/occasions/${view.occasion.code}/items`, {
                 method: "POST",
                 body: JSON.stringify({
                   title: wish.title,
@@ -507,6 +514,8 @@ export function OccasionBoard({ view }: { view: View }) {
                   kind: wish.kind,
                 }),
               });
+              if (photo.file) await uploadItemPhoto(created.id, photo.file);
+              photo.reset();
               setWish({ title: "", amount: "", note: "", kind: "EXCLUSIVE", url: "", imageUrl: "", merchant: "" });
               setWishOpen(false);
             })}
@@ -540,12 +549,7 @@ function GiftRow({
   return (
     <li className={`gift ${selected ? "is-selected" : ""}`}>
       <div className="gift-card">
-        {item.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt="" className="gift-thumb" />
-        ) : (
-          <div className="gift-thumb" aria-hidden />
-        )}
+        <ProductPicture src={item.imageUrl ?? ""} />
         <div>
           <p className="gift-title font-medium">{item.title}</p>
           <p className="text-sm text-muted-foreground">
