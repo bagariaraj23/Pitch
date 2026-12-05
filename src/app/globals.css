@@ -190,14 +190,92 @@ body {
   font-size: 0.75rem;
   background: oklch(0.9 0.04 155);
   color: oklch(0.32 0.06 155);
+  animation: stamp 420ms cubic-bezier(0.2, 1.15, 0.4, 1) both;
 }
 
 .pot-ring {
-  transition: stroke-dashoffset 700ms ease;
+  transition: stroke-dashoffset 800ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pot-met {
+  animation: stamp 420ms cubic-bezier(0.2, 1.15, 0.4, 1) both;
+}
+
+.paper-stage {
+  perspective: 900px;
+}
+
+.paper-tilt {
+  transform-style: preserve-3d;
+  transition: transform 180ms ease-out;
+}
+
+.note-table {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  scroll-snap-type: x mandatory;
+}
+
+.note {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  flex: 0 0 min(78vw, 220px);
+  scroll-snap-align: start;
+  border: 1px solid color-mix(in oklch, var(--foreground) 14%, transparent);
+  background: color-mix(in oklch, var(--card) 88%, white);
+  padding: 1.1rem 1rem 1.2rem;
+  text-align: left;
+  box-shadow: 0 16px 30px -24px oklch(0.27 0.03 155);
+  transform: rotate(var(--turn));
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.note-line {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.note.is-open,
+.note:focus-visible {
+  transform: rotate(0deg) translateY(-6px);
+  box-shadow: 0 22px 36px -22px oklch(0.27 0.03 155);
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .note:hover {
+    z-index: 2;
+    transform: rotate(0deg) translateY(-8px);
+    box-shadow: 0 22px 36px -22px oklch(0.27 0.03 155);
+  }
+}
+
+@media (min-width: 768px) {
+  .note-table {
+    display: flex;
+    flex-wrap: wrap;
+    height: auto;
+    gap: 1rem 1.25rem;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .note {
+    position: static;
+    flex: 1 1 180px;
+    width: auto;
+    max-width: 220px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pot-ring, .page-enter {
+  .pot-ring, .page-enter, .paper-tilt, .note, .selected-mark, .pot-met {
     transition: none;
     animation: none;
   }

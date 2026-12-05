@@ -196,11 +196,17 @@ class _OccasionScreenState extends State<OccasionScreen> {
                 Text(item['title'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
                 Text(inr(item['amountPaise'] as num)),
                 if (selected)
-                  Container(
-                    margin: const EdgeInsets.only(top: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: const Color(0xFFDCEADF), borderRadius: BorderRadius.circular(20)),
-                    child: Text(label, style: const TextStyle(fontSize: 12)),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0.86, end: 1),
+                    duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 420),
+                    curve: Curves.easeOutBack,
+                    builder: (context, scale, child) => Transform.scale(scale: scale, alignment: Alignment.centerLeft, child: child),
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: const Color(0xFFDCEADF), borderRadius: BorderRadius.circular(20)),
+                      child: Text(label, style: const TextStyle(fontSize: 12)),
+                    ),
                   ),
               ],
             ),

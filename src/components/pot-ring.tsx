@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { formatInr } from "@/lib/money";
 
 export function PotRing({
@@ -13,7 +16,15 @@ export function PotRing({
   const ratio = Math.max(0, Math.min(1, totalPaise / goal));
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference * (1 - ratio);
+  const [drawn, setDrawn] = useState(false);
+  const met = Boolean(targetPaise && targetPaise > 0 && totalPaise >= targetPaise);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setDrawn(true));
+    return () => cancelAnimationFrame(frame);
+  }, [totalPaise, targetPaise]);
+
+  const offset = drawn ? circumference * (1 - ratio) : circumference;
 
   return (
     <div className="flex items-center gap-5">
@@ -34,12 +45,14 @@ export function PotRing({
         />
       </svg>
       <div>
-        <p className="display text-3xl">{formatInr(totalPaise)}</p>
+        <p className={`display text-3xl ${met ? "pot-met" : ""}`}>{formatInr(totalPaise)}</p>
         <p className="text-sm text-muted-foreground">
           {count} chip-in{count === 1 ? "" : "s"}
           {targetPaise ? ` · aiming for ${formatInr(targetPaise)}` : ""}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">Names and amounts stay off this ring.</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {met ? "The aim is met. Names still stay off this ring." : "Names and amounts stay off this ring."}
+        </p>
       </div>
     </div>
   );
