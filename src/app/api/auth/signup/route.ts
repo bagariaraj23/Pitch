@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AuthService, shortId, slugify, toPublicUser } from "@/lib/auth";
+import { AuthService, publicUserSelect, shortId, slugify, toPublicUser } from "@/lib/auth";
 import { blockedOrigin, error, fromError, withSession } from "@/lib/http";
 import { passwordSchema } from "@/lib/password-policy";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
@@ -42,6 +42,7 @@ export async function POST(request: Request) {
         handle,
         passwordHash: await AuthService.hashPassword(parsed.data.password),
       },
+      select: publicUserSelect,
     });
 
     const accessToken = AuthService.generateAccessToken(user);

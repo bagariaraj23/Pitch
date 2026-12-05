@@ -315,6 +315,8 @@ export async function claimItem(itemId: string, userId: string) {
       const occasion = await tx.occasion.findUnique({ where: { id: item.occasionId }, select: { honoreeId: true, status: true } });
       if (occasion?.status === "SETTLED") throw new ValidationError("This occasion is already wrapped up.");
       if (occasion?.honoreeId === userId) throw new AuthorizationError("The receiver does not select their own gift.");
+    } else if (item.ownerId === userId) {
+      throw new AuthorizationError("This wish is yours. Friends are the ones who pick it up.");
     }
     if (item.kind !== "EXCLUSIVE") {
       throw new ValidationError("Group gifts are funded by the pot, not claimed by one person.");
