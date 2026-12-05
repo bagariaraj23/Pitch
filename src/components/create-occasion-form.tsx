@@ -75,12 +75,13 @@ export function CreateOccasionForm() {
         <h1 className="text-5xl">Two links</h1>
         <div className="space-y-2">
           <p className="text-sm font-medium">For the people giving</p>
+          <p className="text-sm leading-6 text-muted-foreground">They claim products here. They never see who else claimed one.</p>
           <p className="break-all text-sm text-muted-foreground">{publicLink}</p>
         </div>
         <div className="space-y-2 rounded-2xl border p-4">
           <p className="text-sm font-medium">Only for the person receiving</p>
           <p className="text-sm leading-6 text-muted-foreground">
-            Shown once. They use it to claim the list and paste the products they want.
+            Shown once, because Pitch keeps only a hash of it. They open it, sign in, and confirm the list is theirs. After that they use the public page while signed in. You can make a new private link from the list until they join. Do not open this link in your own signed-in browser if you are not the receiver.
           </p>
           <p className="break-all text-sm">{claimLink}</p>
         </div>
@@ -137,7 +138,7 @@ export function CreateOccasionForm() {
       {gifts && (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={selfHonoree} onChange={(event) => setSelfHonoree(event.target.checked)} />
-          This list is mine
+          This list is for me. I will add what I want.
         </label>
       )}
       {(!gifts || !selfHonoree) && (
@@ -150,7 +151,7 @@ export function CreateOccasionForm() {
         <div className="space-y-1.5">
           <Label htmlFor="email">Their email</Label>
           <Input id="email" type="email" value={honoreeEmail} onChange={(event) => setHonoreeEmail(event.target.value)} required className="h-10" />
-          <p className="text-xs text-muted-foreground">Only this account, or the private link, can claim the list. The email is not shown on it.</p>
+          <p className="text-xs text-muted-foreground">They sign in with this email, or with the private link, once. The email is not shown on the list. Leave this off and tick the box above if the gifts are for you.</p>
         </div>
       )}
       {!fund && (

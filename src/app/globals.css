@@ -199,6 +199,12 @@ body {
   color: oklch(0.42 0.03 155);
 }
 
+.gift .selected-mark {
+  display: flex;
+  width: fit-content;
+  margin-top: 0.55rem;
+}
+
 .selected-mark {
   display: inline-flex;
   margin-top: 0.35rem;

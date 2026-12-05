@@ -11,7 +11,8 @@ import { passwordError } from "@/lib/password-policy";
 export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/home";
+  const requested = params.get("next") || "/home";
+  const next = requested.startsWith("/") && !requested.startsWith("//") ? requested : "/home";
   const [signingUp, setSigningUp] = useState(mode === "signup");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
