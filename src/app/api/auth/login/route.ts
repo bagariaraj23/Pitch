@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AuthService, slugify, toPublicUser } from "@/lib/auth";
+import { AuthService, publicUserSelect, slugify, toPublicUser } from "@/lib/auth";
 import { blockedOrigin, error, fromError, withSession } from "@/lib/http";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
@@ -32,9 +32,10 @@ export async function POST(request: Request) {
 
   try {
     const user = looksLikeEmail
-      ? await prisma.user.findUnique({ where: { email: identifier.toLowerCase() } })
+      ? await prisma.user.findUnique({ where: { email: identifier.toLowerCase() }, select: { ...publicUserSelect, passwordHash: true } })
       : await prisma.user.findFirst({
           where: { OR: [{ handle: identifier.toLowerCase() }, { handle: slugify(identifier) }] },
+          select: { ...publicUserSelect, passwordHash: true },
         });
     const matches = await AuthService.comparePassword(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!user) {

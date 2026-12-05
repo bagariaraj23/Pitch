@@ -13,12 +13,17 @@ model User {
   passwordHash String   @map("password_hash")
   handle       String   @unique
   displayName  String   @map("display_name")
-  bio          String   @default("")
-  likes        String   @default("")
-  dislikes     String   @default("")
-  sizes        String   @default("")
-  city         String   @default("")
-  createdAt    DateTime @default(now()) @map("created_at")
+  bio           String   @default("")
+  likes         String   @default("")
+  dislikes      String   @default("")
+  sizes         String   @default("")
+  city          String   @default("")
+  giftNote      String   @default("") @map("gift_note")
+  birthdayDay   Int?     @map("birthday_day")
+  birthdayMonth Int?     @map("birthday_month")
+  avatarBytes   Bytes?   @map("avatar_bytes")
+  avatarType    String   @default("") @map("avatar_type")
+  createdAt     DateTime @default(now()) @map("created_at")
 
   refreshTokens JWTRefreshToken[]
   organized     Occasion[]       @relation("Organizer")

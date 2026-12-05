@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { ProfileEditor } from "@/components/profile-editor";
-import { formatInr } from "@/lib/money";
+import { safeHttpUrl } from "@/lib/security";
 
 export default async function MePage() {
   const viewer = await getViewer();
@@ -14,16 +14,19 @@ export default async function MePage() {
 
   return (
     <main>
-      <ProfileEditor user={viewer} />
-      <ul className="mx-auto max-w-3xl px-5 pb-16">
-        {wishes.map((wish) => (
-          <li key={wish.id} className="flex justify-between border-b border-border py-3 text-sm">
-            <span>{wish.title}{wish.status === "CLAIMED" ? " · Selected" : ""}</span>
-            <span>{formatInr(wish.amountPaise)}</span>
-          </li>
-        ))}
-        {wishes.length === 0 && <li className="text-sm text-muted-foreground">No standing wishes yet.</li>}
-      </ul>
+      <ProfileEditor
+        user={viewer}
+        wishes={wishes.map((wish) => ({
+          id: wish.id,
+          title: wish.title,
+          url: safeHttpUrl(wish.url) ?? "",
+          imageUrl: safeHttpUrl(wish.imageUrl) ?? "",
+          merchant: wish.merchant,
+          note: wish.note,
+          amountPaise: wish.amountPaise,
+          status: wish.status,
+        }))}
+      />
     </main>
   );
 }
