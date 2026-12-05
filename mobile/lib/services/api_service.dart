@@ -1,0 +1,113 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config/app_config.dart';
+
+class TokenStore {
+  static const _access = 'pitch_access';
+  static const _refresh = 'pitch_refresh';
+  final _secure = const FlutterSecureStorage();
+
+  Future<String?> readAccess() => _read(_access);
+  Future<String?> readRefresh() => _read(_refresh);
+
+  Future<void> save(String access, String refresh) async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_access, access);
+      await prefs.setString(_refresh, refresh);
+      return;
+    }
+    await _secure.write(key: _access, value: access);
+    await _secure.write(key: _refresh, value: refresh);
+  }
+
+  Future<void> clear() async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_access);
+      await prefs.remove(_refresh);
+      return;
+    }
+    await _secure.delete(key: _access);
+    await _secure.delete(key: _refresh);
+  }
+
+  Future<String?> _read(String key) async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(key);
+    }
+    return _secure.read(key: key);
+  }
+}
+
+class ApiService {
+  ApiService(this.tokens) {
+    dio = Dio(BaseOptions(
+      baseUrl: AppConfig.apiBaseUrl,
+      connectTimeout: const Duration(seconds: 12),
+      headers: {'content-type': 'application/json'},
+    ));
+    dio.interceptors.add(InterceptorsWrapper(
+      onRequest: (options, handler) async {
+        final access = await tokens.readAccess();
+        if (access != null && access.isNotEmpty) {
+          options.headers['authorization'] = 'Bearer $access';
+        }
+        handler.next(options);
+      },
+      onError: (error, handler) async {
+        final response = error.response;
+        final alreadyRetried = error.requestOptions.extra['retried'] == true;
+        if (response?.statusCode == 401 && !alreadyRetried && !error.requestOptions.path.contains('/auth/')) {
+          final refresh = await tokens.readRefresh();
+          if (refresh != null) {
+            try {
+              final refreshed = await Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)).post(
+                '/api/auth/refresh',
+                data: {'refreshToken': refresh},
+              );
+              final access = refreshed.data['accessToken'] as String;
+              final nextRefresh = refreshed.data['refreshToken'] as String;
+              await tokens.save(access, nextRefresh);
+              final request = error.requestOptions;
+              request.extra['retried'] = true;
+              request.headers['authorization'] = 'Bearer $access';
+              final replay = await dio.fetch(request);
+              return handler.resolve(replay);
+            } catch (_) {
+              await tokens.clear();
+            }
+          }
+        }
+        handler.next(error);
+      },
+    ));
+  }
+
+  final TokenStore tokens;
+  late final Dio dio;
+
+  Future<Map<String, dynamic>> getJson(String path) async {
+    final response = await dio.get(path);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async {
+    final response = await dio.post(path, data: body);
+    if (response.data is Map) return Map<String, dynamic>.from(response.data as Map);
+    return {};
+  }
+
+  String messageOf(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['error'] is String) return data['error'] as String;
+      return 'Could not reach Pitch.';
+    }
+    return 'Something went wrong.';
+  }
+}

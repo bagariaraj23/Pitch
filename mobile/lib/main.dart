@@ -1,0 +1,83 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'providers/auth_provider.dart';
+import 'screens/create_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/occasion_screen.dart';
+import 'screens/profile_screen.dart';
+import 'services/api_service.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final api = ApiService(TokenStore());
+  final auth = AuthProvider(api);
+  await auth.boot();
+  runApp(PitchApp(api: api, auth: auth));
+}
+
+class PitchApp extends StatefulWidget {
+  const PitchApp({super.key, required this.api, required this.auth});
+
+  final ApiService api;
+  final AuthProvider auth;
+
+  @override
+  State<PitchApp> createState() => _PitchAppState();
+}
+
+class _PitchAppState extends State<PitchApp> {
+  late final GoRouter _router = GoRouter(
+    initialLocation: '/',
+    refreshListenable: widget.auth,
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/new', builder: (_, _) => const CreateScreen()),
+      GoRoute(path: '/me', builder: (_, _) => const ProfileScreen()),
+      GoRoute(
+        path: '/o/:code',
+        builder: (_, state) => OccasionScreen(code: state.pathParameters['code']!),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF9A4632),
+      brightness: Brightness.light,
+    ).copyWith(
+      surface: const Color(0xFFF7F3EC),
+      primary: const Color(0xFF9A4632),
+    );
+    return MultiProvider(
+      providers: [
+        Provider.value(value: widget.api),
+        ChangeNotifierProvider.value(value: widget.auth),
+      ],
+      child: MaterialApp.router(
+        title: 'Pitch',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: scheme,
+          scaffoldBackgroundColor: const Color(0xFFF7F3EC),
+          textTheme: const TextTheme(
+            headlineLarge: TextStyle(fontSize: 40, fontWeight: FontWeight.w500, height: 1.02, letterSpacing: -0.8),
+            headlineMedium: TextStyle(fontSize: 30, fontWeight: FontWeight.w500, letterSpacing: -0.4),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF9A4632),
+              foregroundColor: const Color(0xFFFFF8F2),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            ),
+          ),
+        ),
+        routerConfig: _router,
+      ),
+    );
+  }
+}

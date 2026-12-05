@@ -1,0 +1,41 @@
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { getViewer } from "@/lib/auth";
+import { error, json } from "@/lib/http";
+import { addItem } from "@/lib/occasions";
+import { rupeesToPaise } from "@/lib/money";
+
+const bodySchema = z.object({
+  title: z.string().trim().min(2).max(80),
+  url: z.string().max(400).optional().default(""),
+  note: z.string().max(240).optional().default(""),
+  amountRupees: z.number().positive().max(1000000),
+  kind: z.enum(["EXCLUSIVE", "GOAL"]).default("EXCLUSIVE"),
+  priority: z.enum(["MUST", "NICE"]).default("NICE"),
+});
+
+export async function POST(request: Request, context: { params: Promise<{ code: string }> }) {
+  const viewer = await getViewer(request);
+  if (!viewer) return error("Sign in to add a wish.", 401);
+  const { code } = await context.params;
+  const occasion = await prisma.occasion.findUnique({ where: { code } });
+  if (!occasion) return error("That occasion link does not exist.", 404);
+  const allowed = viewer.id === occasion.organizerId || viewer.id === occasion.honoreeId;
+  if (!allowed) return error("Only the receiver or the organizer can add wishes.", 403);
+  if (occasion.status === "SETTLED") return error("This occasion is already wrapped up.");
+
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return error("Add a name and a price.");
+
+  const item = await addItem({
+    occasionId: occasion.id,
+    ownerId: occasion.honoreeId ?? viewer.id,
+    title: parsed.data.title,
+    url: parsed.data.url,
+    note: parsed.data.note,
+    amountPaise: rupeesToPaise(parsed.data.amountRupees),
+    kind: parsed.data.kind,
+    priority: parsed.data.priority,
+  });
+  return json({ id: item.id }, 201);
+}
