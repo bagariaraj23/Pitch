@@ -25,6 +25,7 @@ type User = {
   birthdayDay: number | null;
   birthdayMonth: number | null;
   hasAvatar: boolean;
+  listed: boolean;
 };
 
 export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[] }) {
@@ -64,6 +65,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
                 giftNote: form.giftNote,
                 birthdayDay: form.birthdayDay,
                 birthdayMonth: form.birthdayMonth,
+                listed: form.listed,
               }),
             });
             setMessage("Saved. Friends can read this on your page, even when you have no list.");
@@ -154,6 +156,10 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
           </div>
         </div>
         <p className="text-xs text-muted-foreground">Month and day only. The year stays off the page.</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.listed} onChange={(event) => set("listed", event.target.checked)} />
+          Show my page on People, so friends can see what I like
+        </label>
         <Area label="A little about you" value={form.bio} onChange={(value) => set("bio", value)} placeholder="I cook on Sundays and read on the train." />
         <Area label="Likes" value={form.likes} onChange={(value) => set("likes", value)} placeholder="Black coffee, linen, paper books" />
         <Area label="Please don’t get me" value={form.dislikes} onChange={(value) => set("dislikes", value)} placeholder="Mugs, scented candles, anything with a logo" />
@@ -188,7 +194,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
           <Input
             value={wish.url}
             onChange={(event) => setWish({ ...wish, url: event.target.value })}
-            placeholder="https://www.amazon.in/…"
+            placeholder="A Blinkit, Flipkart, Amazon, or Zepto link"
             className="h-10"
           />
           <Button
@@ -199,7 +205,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
             onClick={() => {
               setPulling(true);
               setPullNote("");
-              void api<{ title: string; imageUrl: string; amountRupees: number | null; merchant: string }>("/api/unfurl", {
+              void api<{ title: string; imageUrl: string; amountRupees: number | null; merchant: string; detail?: string }>("/api/unfurl", {
                 method: "POST",
                 body: JSON.stringify({ url: wish.url }),
               })
@@ -211,7 +217,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
                     merchant: product.merchant || "",
                     amount: product.amountRupees ? String(product.amountRupees) : current.amount,
                   }));
-                  setPullNote(product.amountRupees ? "Filled in from the link." : "Got the name. Add the price in rupees.");
+                  setPullNote(product.detail || (product.amountRupees ? "Filled in from the link." : "Got the name. Add the price in rupees."));
                 })
                 .catch((err: unknown) => {
                   setPullNote(err instanceof Error ? err.message : "Could not read that link. Type the product instead.");

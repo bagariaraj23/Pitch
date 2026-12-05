@@ -23,6 +23,7 @@ model User {
   birthdayMonth Int?     @map("birthday_month")
   avatarBytes   Bytes?   @map("avatar_bytes")
   avatarType    String   @default("") @map("avatar_type")
+  listed        Boolean  @default(true)
   createdAt     DateTime @default(now()) @map("created_at")
 
   refreshTokens JWTRefreshToken[]

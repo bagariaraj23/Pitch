@@ -22,6 +22,14 @@ A selected gift shows as **Selected** to everyone. Only the receiver sees the na
 
 The receiver is not an open button. The organizer sets their email, and Pitch shows a one-time private link. Only that email or that link can claim the page, and the organizer cannot claim it themselves. After they join, signing in on the public page is enough. The organizer can make a new private link until then. The organizer sees who is bringing each gift. The receiver sees that a gift is taken, not who. On a named pot, only the receiver sees who paid.
 
+## A page before a list
+
+A signed-in person has a page at `/u/their-handle` before anyone makes an occasion. It holds a photo, a short bio, likes, things to skip, sizes, what a good gift looks like, and a birthday month and day (no year). Things they would love to own sit on that page as a shelf. Those are not an occasion list. Friends see when one is taken, not who is bringing it.
+
+People (`/people`, signed in) lists friends from lists you already share, then other pages that have been filled in. A person can untick “Show my page on People”. The direct link still opens the page, and someone making a list can still find them by name.
+
+Pasting a product link from Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other shops Pitch knows fills the name, photo, and price when that shop sends a normal page preview. Those shops often refuse an automated request. When they do, Pitch takes the product name from the link, keeps the link so it still opens the product, and asks you to check the name and type the price. The same paste works on a person’s shelf and when adding a product to a list.
+
 ## Run the website
 
 PostgreSQL has to be running. With Docker:

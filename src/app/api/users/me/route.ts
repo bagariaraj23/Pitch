@@ -17,6 +17,7 @@ const patchSchema = z.object({
   giftNote: z.string().max(240).optional(),
   birthdayDay: z.number().int().min(1).max(31).nullable().optional(),
   birthdayMonth: z.number().int().min(1).max(12).nullable().optional(),
+  listed: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {
@@ -59,6 +60,7 @@ export async function PATCH(request: Request) {
       sizes: parsed.data.sizes !== undefined ? cleanText(parsed.data.sizes, 120) : undefined,
       city: parsed.data.city !== undefined ? cleanText(parsed.data.city, 80) : undefined,
       giftNote: parsed.data.giftNote !== undefined ? cleanText(parsed.data.giftNote, 240) : undefined,
+      listed: parsed.data.listed,
       ...birthday,
     },
     select: publicUserSelect,

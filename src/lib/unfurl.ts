@@ -10,6 +10,8 @@ export type UnfurledProduct = {
   amountRupees: number | null;
   currency: string | null;
   merchant: string;
+  partial: boolean;
+  detail: string;
 };
 
 const BLOCKED_HOST = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$/i;
@@ -150,14 +152,82 @@ export function parseProductHtml(html: string, pageUrl: string): UnfurledProduct
   const host = new URL(pageUrl).hostname.replace(/^www\./, "");
   const imageUrl = absoluteUrl(image, pageUrl);
 
+  const knownShop = shopName(host);
   return {
     url: pageUrl,
     title: title.slice(0, 80),
     imageUrl,
     amountRupees,
     currency,
-    merchant: (jsonBrand || host).slice(0, 80),
+    merchant: (jsonBrand && jsonBrand.toLowerCase() !== host ? jsonBrand : knownShop || host).slice(0, 80),
+    partial: false,
+    detail: "",
   };
+}
+
+const SHOPS: { match: string; name: string; slug: RegExp }[] = [
+  { match: "amazon.", name: "Amazon", slug: /^\/([^/]+)\/(?:dp|gp\/product)\//i },
+  { match: "amzn.", name: "Amazon", slug: /^\/([^/]+)\/(?:dp|gp\/product)\//i },
+  { match: "flipkart.com", name: "Flipkart", slug: /^\/([^/]+)\/p\//i },
+  { match: "blinkit.com", name: "Blinkit", slug: /^\/prn\/([^/]+)/i },
+  { match: "zeptonow.com", name: "Zepto", slug: /^\/pn\/([^/]+)/i },
+  { match: "zepto.com", name: "Zepto", slug: /^\/pn\/([^/]+)/i },
+  { match: "bigbasket.com", name: "BigBasket", slug: /^\/pd\/\d+\/([^/]+)/i },
+  { match: "jiomart.com", name: "JioMart", slug: /^\/p\/(?:[^/]+\/)?([^/]+)/i },
+  { match: "swiggy.com", name: "Swiggy Instamart", slug: /\/instamart\/(?:item|p)\/([^/]+)/i },
+  { match: "myntra.com", name: "Myntra", slug: /\/([^/]+)\/\d+\/?$/i },
+  { match: "nykaa.com", name: "Nykaa", slug: /\/([^/]+)\/p\/\d+/i },
+  { match: "ajio.com", name: "Ajio", slug: /^\/(?:p|shop)\/([^/]+)/i },
+  { match: "meesho.com", name: "Meesho", slug: /^\/p\/([^/]+)/i },
+  { match: "croma.com", name: "Croma", slug: /^\/p\/([^/]+)/i },
+  { match: "reliancedigital.in", name: "Reliance Digital", slug: /^\/p\/([^/]+)/i },
+  { match: "tatacliq.com", name: "Tata CLiQ", slug: /^\/p\/([^/]+)/i },
+  { match: "decathlon.in", name: "Decathlon", slug: /^\/p\/([^/]+)/i },
+  { match: "firstcry.com", name: "FirstCry", slug: /^\/p\/([^/]+)/i },
+];
+
+export function shopName(host: string) {
+  const normalized = host.replace(/^www\./, "").toLowerCase();
+  return SHOPS.find((shop) => normalized.includes(shop.match))?.name ?? "";
+}
+
+function titleFromSlug(slug: string) {
+  let words = "";
+  try {
+    words = decodeURIComponent(slug);
+  } catch {
+    words = slug;
+  }
+  words = words.replace(/\.(html?)$/i, "").replace(/[-_+]+/g, " ").replace(/\s+/g, " ").trim();
+  if (words.length < 3 || /^\d+$/.test(words) || /^(dp|p|pd|prn|item)$/i.test(words)) return "";
+  return words.replace(/\b([a-z])/g, (letter) => letter.toUpperCase()).slice(0, 80);
+}
+
+export function fallbackProduct(raw: string): UnfurledProduct | null {
+  const safe = safeHttpUrl(raw);
+  if (!safe) return null;
+  const url = new URL(safe);
+  const host = url.hostname.replace(/^www\./, "");
+  const shop = SHOPS.find((item) => host.toLowerCase().includes(item.match));
+  const merchant = shop?.name || host;
+  const slug = shop ? url.pathname.match(shop.slug)?.[1] ?? "" : "";
+  const title = slug.includes(".") ? "" : titleFromSlug(slug);
+  if (!title) return null;
+  return {
+    url: safe,
+    title,
+    imageUrl: "",
+    amountRupees: null,
+    currency: null,
+    merchant: merchant.slice(0, 80),
+    partial: true,
+    detail: `${merchant} didn't send a photo or a price. The name comes from the link. Check it, add the price, and the link still opens the product.`,
+  };
+}
+
+export function looksLikeBlockedPage(title: string, html: string) {
+  const sample = `${title}\n${html.slice(0, 2500)}`.toLowerCase();
+  return /captcha|robot check|access denied|just a moment|enable javascript|service unavailable|site maintenance|error page|too many requests|online shopping india|buy mobiles/.test(sample);
 }
 
 function cleanProductTitle(value: string) {
@@ -184,7 +254,7 @@ async function readPage(url: string, hops = 0): Promise<{ url: string; html: str
       signal: controller.signal,
       headers: {
         accept: "text/html,application/xhtml+xml",
-        "user-agent": "PitchBot/1.0",
+        "user-agent": "Mozilla/5.0 (compatible; PitchLinkPreview/1.0; +https://pitch.app)",
       },
     });
     if (response.status >= 300 && response.status < 400) {
@@ -209,17 +279,27 @@ async function readPage(url: string, hops = 0): Promise<{ url: string; html: str
 }
 
 export async function unfurlProduct(raw: string): Promise<UnfurledProduct> {
-  const page = await readPage(raw);
-  const product = parseProductHtml(page.html, page.url);
-  if (product.imageUrl) {
-    try {
-      product.imageUrl = await assertPublicUrl(product.imageUrl);
-    } catch {
-      product.imageUrl = "";
+  const hinted = fallbackProduct(raw);
+  try {
+    const page = await readPage(raw);
+    const product = parseProductHtml(page.html, page.url);
+    if (product.imageUrl) {
+      try {
+        product.imageUrl = await assertPublicUrl(product.imageUrl);
+      } catch {
+        product.imageUrl = "";
+      }
     }
+    if (!product.title || looksLikeBlockedPage(product.title, page.html)) {
+      if (hinted) return hinted;
+      const shop = shopName(new URL(page.url).hostname) || "That shop";
+      throw new ValidationError(`${shop} didn't send the product. Type the name and price. The link still opens it.`);
+    }
+    return product;
+  } catch (err) {
+    if (hinted && !(err instanceof ValidationError && err.message.startsWith("Links have"))) return hinted;
+    if (err instanceof ValidationError) throw err;
+    if (hinted) return hinted;
+    throw new ValidationError("Could not read that product page. Type the name and price instead.");
   }
-  if (!product.title) {
-    throw new ValidationError("Pitch could not find a product name on that page. Type it in.");
-  }
-  return product;
 }
