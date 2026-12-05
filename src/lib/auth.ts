@@ -1,12 +1,12 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-pitch-access-secret";
-const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "dev-pitch-refresh-secret";
+const JWT_SECRET = process.env.JWT_SECRET?.trim() || randomBytes(32).toString("hex");
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET?.trim() || randomBytes(32).toString("hex");
 
 export interface JWTPayload {
   userId: string;
