@@ -30,6 +30,7 @@ const bodySchema = z.object({
   targetRupees: z.number().int().min(10).max(1000000).nullable().optional(),
   selfHonoree: z.boolean().optional().default(false),
   honoreeEmail: z.string().trim().email().max(180).optional(),
+  linkedHandle: z.string().trim().min(2).max(40).optional(),
 });
 
 export async function GET(request: Request) {
@@ -46,8 +47,8 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Name the list, say who it is for, and choose whether the pot names people.");
   const groupList = parsed.data.occasionType === "SECRET_SANTA" || parsed.data.occasionType === "KITTY" || parsed.data.occasionType === "FUND" || parsed.data.occasionType === "TRIP_RETURN";
-  if (!parsed.data.selfHonoree && !groupList && !parsed.data.honoreeEmail) {
-    return error("Add their email. Only that account can claim the list and add products.");
+  if (!parsed.data.selfHonoree && !groupList && !parsed.data.honoreeEmail && !parsed.data.linkedHandle) {
+    return error("Add their email, or pick their Pitch page. Only that person can claim the list.");
   }
 
   try {
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
       targetPaise: parsed.data.targetRupees ? rupeesToPaise(parsed.data.targetRupees) : null,
       selfHonoree: parsed.data.selfHonoree,
       honoreeEmail: parsed.data.selfHonoree ? null : parsed.data.honoreeEmail ?? null,
+      linkedHandle: parsed.data.selfHonoree ? null : parsed.data.linkedHandle ?? null,
     });
 
     return json(
