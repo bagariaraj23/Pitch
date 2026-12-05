@@ -189,11 +189,27 @@ class _OccasionScreenState extends State<OccasionScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if ((item['imageUrl'] as String?)?.isNotEmpty == true)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  item['imageUrl'] as String,
+                  width: 64,
+                  height: 64,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const SizedBox(width: 64, height: 64),
+                ),
+              ),
+            ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(item['title'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if ((item['merchant'] as String?)?.isNotEmpty == true)
+                  Text(item['merchant'] as String, style: Theme.of(context).textTheme.bodySmall),
                 Text(inr(item['amountPaise'] as num)),
                 if (selected)
                   TweenAnimationBuilder<double>(

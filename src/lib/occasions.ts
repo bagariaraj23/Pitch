@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { ItemKind, ItemPriority, OccasionSetting, OccasionType, PotPrivacy } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { bandForAmount } from "@/lib/money";
+import { bandForAmount, hidesClaimer } from "@/lib/money";
 import { shortId, slugify, type PublicUser } from "@/lib/auth";
 import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { cleanText, hashToken, requireSafeHttpUrl, safeEqual, safeHttpUrl } from "@/lib/security";
@@ -106,6 +106,8 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
       id: item.id,
       title: item.title,
       url: safeHttpUrl(item.url),
+      imageUrl: safeHttpUrl(item.imageUrl),
+      merchant: item.merchant,
       note: item.note,
       amountPaise: item.amountPaise,
       priceBand: item.priceBand,
@@ -114,7 +116,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
       status: selected ? "SELECTED" : item.status,
       youSelected: Boolean(viewer && claim?.claimerId === viewer.id),
       claimer:
-        role === "honoree" && claim
+        role === "honoree" && claim && !hidesClaimer(occasion.occasionType)
           ? { displayName: claim.claimer.displayName, handle: claim.claimer.handle }
           : null,
       fundedPaise,
@@ -273,6 +275,8 @@ export async function addItem(input: {
   ownerId: string;
   title: string;
   url: string;
+  imageUrl: string;
+  merchant: string;
   note: string;
   amountPaise: number;
   kind: ItemKind;
@@ -284,6 +288,8 @@ export async function addItem(input: {
       ownerId: input.ownerId,
       title: cleanText(input.title, 80),
       url: requireSafeHttpUrl(input.url),
+      imageUrl: requireSafeHttpUrl(input.imageUrl),
+      merchant: cleanText(input.merchant, 80),
       note: cleanText(input.note, 240),
       amountPaise: input.amountPaise,
       kind: input.kind,

@@ -178,6 +178,23 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+.gift-card {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.gift-thumb {
+  width: 4.5rem;
+  height: 4.5rem;
+  flex: none;
+  object-fit: cover;
+  border-radius: 0.45rem;
+  background: oklch(0.95 0.01 90);
+  border: 1px solid var(--border);
+}
+
 .gift.is-selected .gift-title {
   color: oklch(0.42 0.03 155);
 }

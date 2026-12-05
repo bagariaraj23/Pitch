@@ -6,8 +6,8 @@ import { passwordSchema } from "@/lib/password-policy";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
-  displayName: z.string().trim().min(2).max(60),
-  email: z.string().trim().email().max(180),
+  displayName: z.string().trim().min(2, "Name must be at least 2 characters.").max(60, "That name is too long."),
+  email: z.string().trim().email("Enter a valid email.").max(180),
   password: passwordSchema,
 });
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const email = parsed.data.email.toLowerCase();
   try {
     const taken = await prisma.user.findUnique({ where: { email } });
-    if (taken) return error("That email already has an account. Sign in instead.", 409);
+    if (taken) return error("This email is already in use. Sign in with that account or use a different email.", 409);
 
     let handle = slugify(parsed.data.displayName);
     for (let i = 0; i < 5; i += 1) {
@@ -55,6 +55,9 @@ export async function POST(request: Request) {
       201,
     );
   } catch (err) {
+    if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "P2002") {
+      return error("This email is already in use. Sign in with that account or use a different email.", 409);
+    }
     return fromError(err);
   }
 }

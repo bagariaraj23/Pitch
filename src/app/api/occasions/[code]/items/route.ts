@@ -8,6 +8,8 @@ import { rupeesToPaise } from "@/lib/money";
 const bodySchema = z.object({
   title: z.string().trim().min(2).max(80),
   url: z.string().max(400).optional().default(""),
+  imageUrl: z.string().max(400).optional().default(""),
+  merchant: z.string().max(80).optional().default(""),
   note: z.string().max(240).optional().default(""),
   amountRupees: z.number().int().min(1).max(1000000),
   kind: z.enum(["EXCLUSIVE", "GOAL"]).default("EXCLUSIVE"),
@@ -36,6 +38,8 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
     ownerId: occasion.honoreeId ?? viewer.id,
     title: parsed.data.title,
     url: parsed.data.url,
+    imageUrl: parsed.data.imageUrl,
+    merchant: parsed.data.merchant,
     note: parsed.data.note,
     amountPaise: rupeesToPaise(parsed.data.amountRupees),
     kind: parsed.data.kind,
