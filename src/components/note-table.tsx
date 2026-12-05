@@ -4,33 +4,33 @@ import { useState } from "react";
 
 const notes = [
   {
-    kicker: "Farewell",
-    title: "The shirt is taken",
-    line: "It stays marked Selected. The next person picks something else.",
+    kicker: "The link",
+    title: "Paste the shop page",
+    line: "Pitch reads the name, the photo, and the price, then puts that product on the list.",
     turn: "-7deg",
   },
   {
-    kicker: "Birthday",
-    title: "Under ₹500",
-    line: "Still open. Small wishes sit next to the bigger ones.",
+    kicker: "Taken",
+    title: "One person, one gift",
+    line: "Claiming a product stamps it taken. The next person picks something else.",
     turn: "4deg",
   },
   {
-    kicker: "Kitty",
-    title: "Dinner, not a mug",
-    line: "The group pitches into one pot. Nobody buys the same thing twice.",
+    kicker: "The pot",
+    title: "Or pay together",
+    line: "A fund has a total. You choose whether the receiver can see who paid.",
     turn: "-2deg",
   },
   {
-    kicker: "Trip",
-    title: "Anonymous pot",
-    line: "The total is public. Who paid, and how much, stays hidden.",
+    kicker: "Private",
+    title: "Two different links",
+    line: "The group gets the list. The person receiving gets a separate link to claim it.",
     turn: "6deg",
   },
   {
-    kicker: "Secret Santa",
-    title: "One person, one gift",
-    line: "You see that it is selected. You do not see who selected it.",
+    kicker: "Yours",
+    title: "Same account",
+    line: "The website and the phone use one sign-in. Your lists stay with you.",
     turn: "-5deg",
   },
 ];
@@ -39,7 +39,7 @@ export function NoteTable() {
   const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <div className="note-table" aria-label="Example occasions">
+    <div className="note-table" aria-label="How a list works">
       {notes.map((note, index) => {
         const shown = open === index;
         return (

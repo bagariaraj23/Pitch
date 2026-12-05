@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getViewer } from "@/lib/auth";
 import { listOccasionsFor } from "@/lib/occasions";
-import { formatInr, labelOf, OCCASION_TYPES } from "@/lib/money";
+import { formatInr, occasionLabel } from "@/lib/money";
 
 export default async function YoursPage() {
   const viewer = await getViewer();
@@ -23,7 +23,7 @@ export default async function YoursPage() {
               <span>
                 <span className="display block text-3xl">{occasion.title}</span>
                 <span className="text-sm text-muted-foreground">
-                  For {occasion.honoreeName} · {labelOf(OCCASION_TYPES, occasion.occasionType)} · {occasion.potPrivacy === "ANONYMOUS" ? "Anonymous pot" : "Visible to the receiver"}
+                  For {occasion.honoreeName} · {occasionLabel(occasion.occasionType)} · {occasion.potPrivacy === "ANONYMOUS" ? "Anonymous pot" : "Visible to the receiver"}
                 </span>
               </span>
               <span className="text-sm">{formatInr(occasion.totalPaise)}</span>
@@ -32,10 +32,10 @@ export default async function YoursPage() {
         ))}
       </ul>
       {viewer && occasions.length === 0 && (
-        <p className="mt-8 text-sm text-muted-foreground">Nothing here yet. Start an occasion and share the link.</p>
+        <p className="mt-8 text-sm text-muted-foreground">No lists yet. Start one and paste the products people should buy.</p>
       )}
       <Link href="/occasions/new" className="mt-8 inline-flex text-sm underline underline-offset-4">
-        Start an occasion
+        Start a list
       </Link>
     </main>
   );

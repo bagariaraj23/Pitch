@@ -96,6 +96,8 @@ model WishlistItem {
   occasion    Occasion?    @relation(fields: [occasionId], references: [id], onDelete: Cascade)
   title       String
   url         String       @default("")
+  imageUrl    String       @default("") @map("image_url")
+  merchant    String       @default("")
   note        String       @default("")
   amountPaise Int          @map("amount_paise")
   priceBand   PriceBand    @map("price_band")
@@ -171,6 +173,11 @@ enum OccasionType {
   KITTY
   TRIP_RETURN
   OTHER
+  GRADUATION
+  NEW_BABY
+  HOUSEWARMING
+  WISHLIST
+  FUND
 }
 
 enum OccasionSetting {

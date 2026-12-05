@@ -18,7 +18,23 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   bool _signup = false;
   bool _busy = false;
+  bool _obscure = true;
   String _error = '';
+
+  void _switchMode() {
+    _name.clear();
+    _email.clear();
+    _password.clear();
+    setState(() {
+      _signup = !_signup;
+      _error = '';
+      _obscure = true;
+    });
+  }
+
+  void _clearError() {
+    if (_error.isNotEmpty) setState(() => _error = '');
+  }
 
   Future<void> _run(Future<void> Function() task) async {
     setState(() {
@@ -51,14 +67,51 @@ class _LoginScreenState extends State<LoginScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(_signup ? 'Make a page' : 'Come back in', style: Theme.of(context).textTheme.headlineMedium),
+          Text(_signup ? 'Create an account' : 'Sign in', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
-          const Text('Same account as the website. A new password needs upper and lower case and a number.'),
+          Text(_signup
+              ? 'Same account as the website. Use 8 or more characters, with upper and lower case and a number.'
+              : 'Use your email, or the name on the account. A missing account is not a wrong password.'),
           const SizedBox(height: 16),
-          if (_signup) TextField(controller: _name, decoration: const InputDecoration(labelText: 'Your name')),
-          TextField(controller: _email, decoration: const InputDecoration(labelText: 'Email'), keyboardType: TextInputType.emailAddress),
-          TextField(controller: _password, decoration: const InputDecoration(labelText: 'Password'), obscureText: true),
-          if (_error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error, style: const TextStyle(color: Color(0xFF9A4632)))),
+          if (_signup)
+            TextField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'Your name'),
+              onChanged: (_) => _clearError(),
+              textCapitalization: TextCapitalization.words,
+            ),
+          TextField(
+            key: ValueKey(_signup ? 'signup-email' : 'login-email'),
+            controller: _email,
+            decoration: InputDecoration(labelText: _signup ? 'Email' : 'Email or name'),
+            keyboardType: _signup ? TextInputType.emailAddress : TextInputType.text,
+            autocorrect: false,
+            onChanged: (_) => _clearError(),
+          ),
+          TextField(
+            key: ValueKey(_signup ? 'signup-password' : 'login-password'),
+            controller: _password,
+            decoration: InputDecoration(
+              labelText: 'Password',
+              suffixIcon: IconButton(
+                onPressed: () => setState(() => _obscure = !_obscure),
+                icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+              ),
+            ),
+            obscureText: _obscure,
+            onChanged: (_) => _clearError(),
+          ),
+          if (_error.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: Text(_error, style: const TextStyle(color: Color(0xFF9A4632)))),
+                  IconButton(onPressed: () => setState(() => _error = ''), icon: const Icon(Icons.close, size: 18)),
+                ],
+              ),
+            ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: _busy
@@ -68,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     : auth.login(_email.text.trim(), _password.text)),
             child: Text(_signup ? 'Create account' : 'Sign in'),
           ),
-          TextButton(onPressed: () => setState(() => _signup = !_signup), child: Text(_signup ? 'I already have an account' : 'I need an account')),
+          TextButton(onPressed: _switchMode, child: Text(_signup ? 'I already have an account' : 'I need a new account')),
         ],
       ),
     );

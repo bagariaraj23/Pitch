@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AuthService, toPublicUser } from "@/lib/auth";
+import { AuthService, slugify, toPublicUser } from "@/lib/auth";
 import { blockedOrigin, error, fromError, withSession } from "@/lib/http";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
-  email: z.string().trim().email().max(180),
-  password: z.string().min(1).max(128),
+  email: z.string().trim().min(1, "Enter your email or the name on your account.").max(180),
+  password: z.string().min(1, "Enter your password.").max(128),
 });
 
 /** Precomputed bcrypt hash so a missing account takes about as long as a real check. */
@@ -17,19 +17,33 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return error("Enter the email and password.");
+  if (!parsed.success) return error(parsed.error.issues[0]?.message ?? "Enter your email and password.");
 
-  const email = parsed.data.email.toLowerCase();
+  const identifier = parsed.data.email;
   const address = clientAddress(request);
-  if (!rateLimit(`login:${address}:${email}`, 8, 15 * 60 * 1000) || !rateLimit(`login-ip:${address}`, 30, 15 * 60 * 1000)) {
+  if (!rateLimit(`login:${address}:${identifier.toLowerCase()}`, 8, 15 * 60 * 1000) || !rateLimit(`login-ip:${address}`, 30, 15 * 60 * 1000)) {
     return error("Too many sign-in attempts. Wait a few minutes.", 429);
   }
 
+  const looksLikeEmail = identifier.includes("@");
+  if (looksLikeEmail && !z.string().email().safeParse(identifier).success) {
+    return error("Enter a valid email.");
+  }
+
   try {
-    const user = await prisma.user.findUnique({ where: { email } });
-    const hash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
-    const matches = await AuthService.comparePassword(parsed.data.password, hash);
-    if (!user || !matches) return error("That email and password do not match.", 401);
+    const user = looksLikeEmail
+      ? await prisma.user.findUnique({ where: { email: identifier.toLowerCase() } })
+      : await prisma.user.findFirst({
+          where: { OR: [{ handle: identifier.toLowerCase() }, { handle: slugify(identifier) }] },
+        });
+    const matches = await AuthService.comparePassword(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+    if (!user) {
+      return error(
+        looksLikeEmail ? "No account uses that email. Create one instead." : "No account uses that name. Create one instead.",
+        404,
+      );
+    }
+    if (!matches) return error("That password does not match this account.", 401);
 
     const accessToken = AuthService.generateAccessToken(user);
     const refreshToken = AuthService.generateRefreshToken(user);

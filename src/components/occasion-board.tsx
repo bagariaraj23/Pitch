@@ -9,13 +9,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PotRing } from "@/components/pot-ring";
 import { api } from "@/lib/client";
-import { BANDS, formatInr, labelOf, OCCASION_TYPES, SETTINGS } from "@/lib/money";
+import { BANDS, formatInr, occasionLabel } from "@/lib/money";
 
 type Person = { displayName: string; handle: string };
 type Item = {
   id: string;
   title: string;
   url: string | null;
+  imageUrl: string | null;
+  merchant: string;
   note: string;
   amountPaise: number;
   priceBand: string;
@@ -73,7 +75,9 @@ export function OccasionBoard({ view }: { view: View }) {
   const [amount, setAmount] = useState(String((view.occasion.suggestedPaise[1] ?? view.occasion.suggestedPaise[0] ?? 50000) / 100));
   const [note, setNote] = useState("");
   const [goalId, setGoalId] = useState<string>("");
-  const [wish, setWish] = useState({ title: "", amount: "", note: "", kind: "EXCLUSIVE", url: "" });
+  const [wish, setWish] = useState({ title: "", amount: "", note: "", kind: "EXCLUSIVE", url: "", imageUrl: "", merchant: "" });
+  const [pulling, setPulling] = useState(false);
+  const [pullNote, setPullNote] = useState("");
   const [settleNote, setSettleNote] = useState("");
 
   const goals = view.items.filter((item) => item.kind === "GOAL");
@@ -125,7 +129,7 @@ export function OccasionBoard({ view }: { view: View }) {
     <div className={`page-enter mx-auto grid w-full max-w-5xl gap-10 px-5 pb-20 ${showAside ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.7fr)]" : ""}`}>
       <div>
         <p className="kicker">
-          {labelOf(OCCASION_TYPES, view.occasion.occasionType)} · {labelOf(SETTINGS, view.occasion.setting)}
+          {occasionLabel(view.occasion.occasionType)}
           {view.occasion.eventAt ? ` · ${formatDay(view.occasion.eventAt)}` : ""}
         </p>
         <h1 className="mt-2 text-5xl leading-[0.95] md:text-6xl">{view.occasion.title}</h1>
@@ -155,7 +159,7 @@ export function OccasionBoard({ view }: { view: View }) {
           )}
           {(view.isHonoree || view.isOrganizer) && view.occasion.status === "OPEN" && (
             <Button variant="outline" className="h-10 px-4" onClick={() => setWishOpen(true)}>
-              Add a wish
+              Add a product
             </Button>
           )}
           {view.canClaimHonoree && (
@@ -221,7 +225,7 @@ export function OccasionBoard({ view }: { view: View }) {
             </section>
           )}
           {view.items.length === 0 && (
-            <p className="mt-8 text-sm text-muted-foreground">No wishes yet. The receiver can list even a small thing, or a whole trip.</p>
+            <p className="mt-8 text-sm text-muted-foreground">No products yet. Paste a shop link and the gift shows up here.</p>
           )}
         </div>
       </div>
@@ -332,18 +336,77 @@ export function OccasionBoard({ view }: { view: View }) {
             </div>
           )}
           <Button className="h-10" disabled={busy} onClick={pay}>Pay {amount ? `₹${amount}` : ""}</Button>
-          <p className="text-xs text-muted-foreground">Without Razorpay keys this records a demo payment. With keys, Razorpay Checkout opens.</p>
+          <p className="text-xs text-muted-foreground">A chip-in stays pending until Razorpay confirms it. Nothing is marked paid without that.</p>
         </DialogContent>
       </Dialog>
 
       <Dialog open={wishOpen} onOpenChange={setWishOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add a wish</DialogTitle>
-            <DialogDescription>A single gift someone can select, or a goal people pitch into.</DialogDescription>
+            <DialogTitle>Add a product</DialogTitle>
+            <DialogDescription>Paste a shop link. Pitch fills in the name, photo, and price. You can correct any of it.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="title">What</Label>
+            <Label htmlFor="link">Product link</Label>
+            <div className="flex gap-2">
+              <Input id="link" value={wish.url} onChange={(event) => setWish({ ...wish, url: event.target.value })} placeholder="https://" className="h-10" />
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10"
+                disabled={pulling || !wish.url}
+                onClick={() => {
+                  setPulling(true);
+                  setPullNote("");
+                  void api<{ title: string; imageUrl: string; amountRupees: number | null; currency: string | null; merchant: string; url: string }>("/api/unfurl", {
+                    method: "POST",
+                    body: JSON.stringify({ url: wish.url }),
+                  })
+                    .then((product) => {
+                      setWish((current) => ({
+                        ...current,
+                        title: product.title || current.title,
+                        amount: product.amountRupees ? String(product.amountRupees) : current.amount,
+                        url: product.url,
+                        imageUrl: product.imageUrl,
+                        merchant: product.merchant,
+                      }));
+                      if (!product.amountRupees) {
+                        setPullNote(
+                          product.currency && product.currency !== "INR"
+                            ? `The shop lists this in ${product.currency}. Enter the price in rupees.`
+                            : "Pitch could not read a price. Add it in rupees.",
+                        );
+                      }
+                    })
+                    .catch((err: unknown) => {
+                      setPullNote(err instanceof Error ? err.message : "Could not read that link. Type the product instead.");
+                    })
+                    .finally(() => setPulling(false));
+                }}
+              >
+                {pulling ? "Reading" : "Fetch"}
+              </Button>
+            </div>
+          </div>
+          {(wish.imageUrl || wish.title) && (
+            <div className="flex gap-3 rounded-xl border p-3">
+              {wish.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={wish.imageUrl} alt="" className="gift-thumb" />
+              ) : (
+                <div className="gift-thumb" />
+              )}
+              <div>
+                <p className="text-sm font-medium">{wish.title || "Product"}</p>
+                {wish.merchant && <p className="text-xs text-muted-foreground">{wish.merchant}</p>}
+                {wish.amount && <p className="text-sm">₹{wish.amount}</p>}
+              </div>
+            </div>
+          )}
+          {pullNote && <p className="text-sm text-muted-foreground">{pullNote}</p>}
+          <div className="space-y-1.5">
+            <Label htmlFor="title">Name</Label>
             <Input id="title" value={wish.title} onChange={(event) => setWish({ ...wish, title: event.target.value })} className="h-10" />
           </div>
           <div className="space-y-1.5">
@@ -351,11 +414,10 @@ export function OccasionBoard({ view }: { view: View }) {
             <Input id="price" inputMode="decimal" value={wish.amount} onChange={(event) => setWish({ ...wish, amount: event.target.value })} className="h-10" />
           </div>
           <div className="flex gap-2">
-            <Button type="button" variant={wish.kind === "EXCLUSIVE" ? "default" : "outline"} className="h-8" onClick={() => setWish({ ...wish, kind: "EXCLUSIVE" })}>One person selects it</Button>
-            <Button type="button" variant={wish.kind === "GOAL" ? "default" : "outline"} className="h-8" onClick={() => setWish({ ...wish, kind: "GOAL" })}>Group pitch-in</Button>
+            <Button type="button" variant={wish.kind === "EXCLUSIVE" ? "default" : "outline"} className="h-8" onClick={() => setWish({ ...wish, kind: "EXCLUSIVE" })}>One person claims it</Button>
+            <Button type="button" variant={wish.kind === "GOAL" ? "default" : "outline"} className="h-8" onClick={() => setWish({ ...wish, kind: "GOAL" })}>Group fund</Button>
           </div>
-          <Input placeholder="Link, optional" value={wish.url} onChange={(event) => setWish({ ...wish, url: event.target.value })} className="h-10" />
-          <Textarea placeholder="A note" value={wish.note} onChange={(event) => setWish({ ...wish, note: event.target.value })} />
+          <Textarea placeholder="Size, colour, or a note" value={wish.note} onChange={(event) => setWish({ ...wish, note: event.target.value })} />
           <Button
             className="h-10"
             disabled={busy}
@@ -367,9 +429,12 @@ export function OccasionBoard({ view }: { view: View }) {
                   amountRupees: Number(wish.amount),
                   note: wish.note,
                   url: wish.url,
+                  imageUrl: wish.imageUrl,
+                  merchant: wish.merchant,
                   kind: wish.kind,
                 }),
               });
+              setWish({ title: "", amount: "", note: "", kind: "EXCLUSIVE", url: "", imageUrl: "", merchant: "" });
               setWishOpen(false);
             })}
           >
@@ -401,16 +466,29 @@ function GiftRow({
 
   return (
     <li className={`gift ${selected ? "is-selected" : ""}`}>
-      <div>
-        <p className="gift-title font-medium">{item.title}</p>
-        <p className="text-sm text-muted-foreground">
-          {formatInr(item.amountPaise)}
-          {item.priority === "MUST" ? " · Must have" : ""}
-          {item.withinPot ? " · The pot can cover this" : ""}
-        </p>
-        {item.note && <p className="text-sm text-muted-foreground">{item.note}</p>}
-        {item.url && <a className="text-sm underline-offset-4 hover:underline" href={item.url}>Store link</a>}
-        {selected && <p className="selected-mark">{label}</p>}
+      <div className="gift-card">
+        {item.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={item.imageUrl} alt="" className="gift-thumb" />
+        ) : (
+          <div className="gift-thumb" aria-hidden />
+        )}
+        <div>
+          <p className="gift-title font-medium">{item.title}</p>
+          <p className="text-sm text-muted-foreground">
+            {formatInr(item.amountPaise)}
+            {item.merchant ? ` · ${item.merchant}` : ""}
+            {item.priority === "MUST" ? " · Must have" : ""}
+            {item.withinPot ? " · The pot can cover this" : ""}
+          </p>
+          {item.note && <p className="text-sm text-muted-foreground">{item.note}</p>}
+          {item.url && (
+            <a className="text-sm underline-offset-4 hover:underline" href={item.url} target="_blank" rel="noreferrer">
+              Open the product
+            </a>
+          )}
+          {selected && <p className="selected-mark">{label}</p>}
+        </div>
       </div>
       {view.occasion.status === "OPEN" && !view.isHonoree && (
         selected ? (
@@ -428,7 +506,7 @@ function GiftRow({
               ? run(() => api(`/api/items/${item.id}/claim`, { method: "POST" }))
               : Promise.resolve(window.location.assign(`/login?next=/o/${view.occasion.code}`))}
           >
-            I&apos;ll get this
+            I&apos;ll take this
           </Button>
         )
       )}

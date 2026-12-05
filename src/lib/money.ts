@@ -34,23 +34,57 @@ export const BANDS: { id: PriceBand; label: string }[] = [
 ];
 
 export const OCCASION_TYPES = [
-  { id: "FAREWELL", label: "Farewell" },
   { id: "BIRTHDAY", label: "Birthday" },
   { id: "WEDDING", label: "Wedding" },
+  { id: "FAREWELL", label: "Farewell" },
   { id: "ANNIVERSARY", label: "Anniversary" },
-  { id: "SECRET_SANTA", label: "Secret Santa" },
-  { id: "KITTY", label: "Kitty party" },
-  { id: "TRIP_RETURN", label: "Back from a trip" },
-  { id: "OTHER", label: "Other" },
+  { id: "GRADUATION", label: "Graduation" },
+  { id: "NEW_BABY", label: "New baby" },
+  { id: "HOUSEWARMING", label: "Housewarming" },
+  { id: "WISHLIST", label: "Just a list" },
+  { id: "SECRET_SANTA", label: "A swap" },
+  { id: "KITTY", label: "A swap" },
+  { id: "FUND", label: "A fund" },
+  { id: "TRIP_RETURN", label: "A fund" },
+  { id: "OTHER", label: "A list" },
 ] as const;
 
-export const SETTINGS = [
-  { id: "OFFICE", label: "Office" },
-  { id: "PERSONAL", label: "Personal" },
-  { id: "FAMILY", label: "Family gathering" },
-  { id: "SMALL_GATHERING", label: "Small get-together" },
-  { id: "OTHER", label: "Other" },
+export const CELEBRATIONS = [
+  { id: "BIRTHDAY", label: "Birthday" },
+  { id: "WEDDING", label: "Wedding" },
+  { id: "FAREWELL", label: "Farewell" },
+  { id: "ANNIVERSARY", label: "Anniversary" },
+  { id: "GRADUATION", label: "Graduation" },
+  { id: "NEW_BABY", label: "New baby" },
+  { id: "HOUSEWARMING", label: "Housewarming" },
+  { id: "WISHLIST", label: "Just a list" },
 ] as const;
+
+export const LIST_KINDS = [
+  {
+    id: "GIFTS",
+    label: "Gifts for someone",
+    line: "They name the products. One person claims each one, so it is not bought twice.",
+  },
+  {
+    id: "SWAP",
+    label: "A swap",
+    line: "Everyone brings one thing. The list shows what is taken, not who took it.",
+  },
+  {
+    id: "FUND",
+    label: "A fund",
+    line: "Money toward one goal. A trip, a dinner, or a gift that is too big for one person.",
+  },
+] as const;
+
+export function occasionLabel(type: string) {
+  return labelOf(OCCASION_TYPES, type);
+}
+
+export function hidesClaimer(type: string) {
+  return type === "SECRET_SANTA" || type === "KITTY";
+}
 
 export function labelOf(list: readonly { id: string; label: string }[], id: string) {
   return list.find((item) => item.id === id)?.label ?? id;

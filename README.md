@@ -1,6 +1,6 @@
 # Pitch
 
-A shared page for a gift. Someone lists what they actually want. Everyone else selects a gift or chips in. Selected gifts stay marked so two people do not buy the same thing.
+A shared list for a gift. Paste a shop link and the product — name, photo, and price — shows up for everyone with the link. Someone claims it, and the list marks it taken so it is not bought twice.
 
 There are two clients on one API, in the same shape as a Next.js backend plus a Flutter app:
 

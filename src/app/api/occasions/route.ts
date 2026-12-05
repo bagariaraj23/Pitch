@@ -6,8 +6,22 @@ import { rupeesToPaise } from "@/lib/money";
 
 const bodySchema = z.object({
   title: z.string().trim().min(3).max(80),
-  occasionType: z.enum(["FAREWELL", "BIRTHDAY", "WEDDING", "ANNIVERSARY", "SECRET_SANTA", "KITTY", "TRIP_RETURN", "OTHER"]),
-  setting: z.enum(["OFFICE", "PERSONAL", "FAMILY", "SMALL_GATHERING", "OTHER"]),
+  occasionType: z.enum([
+    "FAREWELL",
+    "BIRTHDAY",
+    "WEDDING",
+    "ANNIVERSARY",
+    "SECRET_SANTA",
+    "KITTY",
+    "TRIP_RETURN",
+    "OTHER",
+    "GRADUATION",
+    "NEW_BABY",
+    "HOUSEWARMING",
+    "WISHLIST",
+    "FUND",
+  ]),
+  setting: z.enum(["OFFICE", "PERSONAL", "FAMILY", "SMALL_GATHERING", "OTHER"]).optional().default("PERSONAL"),
   note: z.string().max(400).optional().default(""),
   eventAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   honoreeName: z.string().trim().min(2).max(60),
@@ -30,9 +44,10 @@ export async function POST(request: Request) {
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to start an occasion.", 401);
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return error("Fill in the occasion title, who it is for, and whether the pot is anonymous.");
-  if (!parsed.data.selfHonoree && !parsed.data.honoreeEmail) {
-    return error("Add the receiver’s email. Only that account can claim the page.");
+  if (!parsed.success) return error("Name the list, say who it is for, and choose whether the pot names people.");
+  const groupList = parsed.data.occasionType === "SECRET_SANTA" || parsed.data.occasionType === "KITTY" || parsed.data.occasionType === "FUND" || parsed.data.occasionType === "TRIP_RETURN";
+  if (!parsed.data.selfHonoree && !groupList && !parsed.data.honoreeEmail) {
+    return error("Add their email. Only that account can claim the list and add products.");
   }
 
   try {
