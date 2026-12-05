@@ -5,7 +5,7 @@ import { birthdayLabel } from "@/lib/profile";
 import { formatInr } from "@/lib/money";
 import { Portrait } from "@/components/portrait";
 import { PeopleSearch } from "@/components/people-search";
-import { WishThumb } from "@/components/wish-thumb";
+import { ProductPicture } from "@/components/product-picture";
 
 export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const viewer = await getViewer();
@@ -79,7 +79,7 @@ function Group({
                 <ul className="mt-3 space-y-2">
                   {person.wishes.map((wish) => (
                     <li key={wish.id} className="flex items-center gap-2 text-sm">
-                      <WishThumb src={wish.imageUrl} />
+                      <ProductPicture src={wish.imageUrl} />
                       <span>
                         <span className="block">{wish.title}</span>
                         <span className="text-muted-foreground">

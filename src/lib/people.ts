@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/auth";
+import { publicImageUrl } from "@/lib/item-image";
 import { safeHttpUrl } from "@/lib/security";
 
 const filled = [
@@ -56,7 +57,7 @@ export async function peopleFor(viewerId: string, query: string) {
         where: { occasionId: null, status: { not: "REMOVED" } },
         orderBy: { createdAt: "desc" },
         take: 3,
-        select: { id: true, title: true, url: true, imageUrl: true, amountPaise: true, merchant: true },
+        select: { id: true, title: true, url: true, imageUrl: true, imageType: true, amountPaise: true, merchant: true },
       },
     },
     take: 48,
@@ -80,7 +81,7 @@ export async function peopleFor(viewerId: string, query: string) {
         id: item.id,
         title: item.title,
         url: safeHttpUrl(item.url) ?? "",
-        imageUrl: safeHttpUrl(item.imageUrl) ?? "",
+        imageUrl: publicImageUrl(item),
         amountPaise: item.amountPaise,
         merchant: item.merchant,
       })),

@@ -107,6 +107,8 @@ model WishlistItem {
   title       String
   url         String       @default("")
   imageUrl    String       @default("") @map("image_url")
+  imageType   String       @default("") @map("image_type")
+  image       ItemImage?
   merchant    String       @default("")
   note        String       @default("")
   amountPaise Int          @map("amount_paise")
@@ -122,6 +124,15 @@ model WishlistItem {
   @@index([occasionId])
   @@index([ownerId])
   @@map("wishlist_items")
+}
+
+model ItemImage {
+  itemId String       @id @map("item_id")
+  item   WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  bytes  Bytes
+  type   String
+
+  @@map("item_images")
 }
 
 model Claim {

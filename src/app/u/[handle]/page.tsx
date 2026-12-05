@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { birthdayLabel } from "@/lib/profile";
+import { publicImageUrl } from "@/lib/item-image";
 import { safeHttpUrl } from "@/lib/security";
 import { Shelf } from "@/components/shelf";
 import { Portrait } from "@/components/portrait";
@@ -56,7 +57,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
           id: item.id,
           title: item.title,
           url: safeHttpUrl(item.url) ?? "",
-          imageUrl: safeHttpUrl(item.imageUrl) ?? "",
+          imageUrl: publicImageUrl(item),
           merchant: item.merchant,
           note: item.note,
           amountPaise: item.amountPaise,

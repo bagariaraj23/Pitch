@@ -2,13 +2,15 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { blockedOrigin, error, fromError, json } from "@/lib/http";
+import { rememberProductImage } from "@/lib/item-image";
 import { addItem } from "@/lib/occasions";
+import { assertPublicUrl } from "@/lib/unfurl";
 import { rupeesToPaise } from "@/lib/money";
 
 const bodySchema = z.object({
   title: z.string().trim().min(2).max(80),
   url: z.string().max(400).optional().default(""),
-  imageUrl: z.string().max(400).optional().default(""),
+  imageUrl: z.string().max(2000).optional().default(""),
   merchant: z.string().max(80).optional().default(""),
   note: z.string().max(240).optional().default(""),
   amountRupees: z.number().int().min(1).max(1000000),
@@ -31,6 +33,14 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Add a name and a price.");
 
+  let imageUrl = "";
+  if (parsed.data.imageUrl) {
+    try {
+      imageUrl = await assertPublicUrl(parsed.data.imageUrl);
+    } catch {
+      imageUrl = "";
+    }
+  }
   let item;
   try {
     item = await addItem({
@@ -38,7 +48,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
     ownerId: occasion.honoreeId ?? viewer.id,
     title: parsed.data.title,
     url: parsed.data.url,
-    imageUrl: parsed.data.imageUrl,
+    imageUrl,
     merchant: parsed.data.merchant,
     note: parsed.data.note,
     amountPaise: rupeesToPaise(parsed.data.amountRupees),
@@ -48,5 +58,6 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   } catch (err) {
     return fromError(err);
   }
+  if (item.imageUrl) await rememberProductImage(item.id, item.imageUrl);
   return json({ id: item.id }, 201);
 }

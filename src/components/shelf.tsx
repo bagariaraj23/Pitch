@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/client";
 import { formatInr } from "@/lib/money";
+import { ProductPicture } from "@/components/product-picture";
 
 export type ShelfWish = {
   id: string;
@@ -58,12 +59,7 @@ export function Shelf({
         return (
           <li key={wish.id} className={`gift ${taken ? "is-selected" : ""}`}>
             <div className="gift-card">
-              {wish.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={wish.imageUrl} alt="" className="gift-thumb" onError={(event) => { event.currentTarget.style.display = "none"; }} />
-              ) : (
-                <div className="gift-thumb" aria-hidden />
-              )}
+              <ProductPicture src={wish.imageUrl} />
               <div>
                 <p className="gift-title font-medium">{wish.title}</p>
                 <p className="text-sm text-muted-foreground">
