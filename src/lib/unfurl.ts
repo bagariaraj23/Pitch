@@ -1,4 +1,6 @@
 import { lookup } from "node:dns/promises";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { ValidationError } from "@/lib/errors";
 import { safeHttpUrl } from "@/lib/security";
@@ -14,10 +16,60 @@ export type UnfurledProduct = {
   detail: string;
 };
 
-const BLOCKED_HOST = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$/i;
+const BLOCKED_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|metadata\.google\.internal|metadata\.goog)$/i;
+
+function expandIpv6(input: string): number[] | null {
+  const value = input.toLowerCase();
+  if (value.includes(".")) return null;
+  const halves = value.split("::");
+  if (halves.length > 2) return null;
+  const parse = (part: string) => {
+    if (!part) return [] as number[];
+    return part.split(":").map((group) => (/^[0-9a-f]{1,4}$/.test(group) ? Number.parseInt(group, 16) : Number.NaN));
+  };
+  const left = parse(halves[0] ?? "");
+  const right = halves.length === 2 ? parse(halves[1] ?? "") : [];
+  if ([...left, ...right].some((group) => Number.isNaN(group))) return null;
+  if (halves.length === 1) return left.length === 8 ? left : null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return null;
+  return [...left, ...Array<number>(missing).fill(0), ...right];
+}
+
+/** IPv4 carried inside an IPv6 address, including the hex form ::ffff:7f00:1. */
+export function ipv4FromMapped(ip: string): string | null {
+  const bare = ip.replace(/^\[|\]$/g, "").toLowerCase();
+  const dotted = bare.match(/^(?:(?:0:){5}ffff|::ffff):(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (dotted) {
+    const parts = dotted[1].split(".").map((part) => Number(part));
+    if (parts.length === 4 && parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)) return parts.join(".");
+    return null;
+  }
+  const groups = expandIpv6(bare);
+  if (!groups) return null;
+  const mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
+  if (!mapped) return null;
+  const hi = groups[6] ?? 0;
+  const lo = groups[7] ?? 0;
+  return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+}
+
+/** A dotted address, a mapped IPv6 address, or a single integer some browsers treat as IPv4. */
+export function addressFromHost(host: string): string | null {
+  const bare = host.replace(/^\[|\]$/g, "");
+  const mapped = ipv4FromMapped(bare);
+  if (mapped) return mapped;
+  if (isIP(bare)) return bare;
+  if (!/^\d+$/.test(bare)) return null;
+  const value = Number(bare);
+  if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) return null;
+  return [24, 16, 8, 0].map((shift) => (value >>> shift) & 255).join(".");
+}
 
 export function isPrivateAddress(ip: string) {
-  const mapped = ip.toLowerCase().startsWith("::ffff:") ? ip.slice(7) : ip;
+  const bare = ip.replace(/^\[|\]$/g, "").toLowerCase();
+  const embedded = ipv4FromMapped(bare);
+  const mapped = embedded ?? bare;
   if (mapped.includes(":")) {
     const value = mapped.toLowerCase();
     if (value === "::1" || value === "::") return true;
@@ -37,16 +89,69 @@ export function isPrivateAddress(ip: string) {
 }
 
 export async function assertPublicUrl(raw: string) {
+  const resolved = await resolvePublicUrl(raw);
+  return resolved.href;
+}
+
+/** The public address the name resolved to. Later requests connect to this address, not a second lookup. */
+export async function resolvePublicUrl(raw: string) {
   const safe = safeHttpUrl(raw);
   if (!safe) throw new ValidationError("Links have to start with http:// or https://.");
   const url = new URL(safe);
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (BLOCKED_HOST.test(host)) throw new ValidationError("That link cannot be read.");
-  const addresses = isIP(host) ? [host] : (await lookup(host, { all: true, verbatim: true })).map((row) => row.address);
+  const literal = addressFromHost(host);
+  const addresses = literal ? [literal] : (await lookup(host, { all: true, verbatim: true })).map((row) => row.address);
   if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
     throw new ValidationError("That link cannot be read.");
   }
-  return safe;
+  return { href: safe, address: addresses[0] };
+}
+
+/** GET a page or image. The connection uses the address already checked, so a later DNS answer cannot point it inward. */
+export function pinnedGet(target: { href: string; address: string }, headers: Record<string, string>, maxBytes: number) {
+  const url = new URL(target.href);
+  const family = target.address.includes(":") ? 6 : 4;
+  const transport = url.protocol === "https:" ? httpsRequest : httpRequest;
+  return new Promise<{ status: number; headers: Headers; body: Uint8Array }>((resolve, reject) => {
+    const req = transport(
+      url,
+      {
+        method: "GET",
+        headers,
+        timeout: 8000,
+        lookup: (_hostname, _options, callback) => {
+          callback(null, target.address, family);
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        res.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > maxBytes) {
+            req.destroy();
+            reject(new ValidationError("That page is too large to read."));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          const out = new Headers();
+          for (const [key, value] of Object.entries(res.headers)) {
+            if (typeof value === "string") out.set(key, value);
+            else if (Array.isArray(value) && value[0]) out.set(key, value[0]);
+          }
+          resolve({ status: res.statusCode ?? 0, headers: out, body: Buffer.concat(chunks) });
+        });
+      },
+    );
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("timeout"));
+    });
+  });
 }
 
 function decode(value: string) {
@@ -245,36 +350,31 @@ function absoluteUrl(value: string, pageUrl: string) {
 
 async function readPage(url: string, hops = 0): Promise<{ url: string; html: string }> {
   if (hops > 3) throw new ValidationError("That product page redirected too many times.");
-  const safe = await assertPublicUrl(url);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const target = await resolvePublicUrl(url);
   try {
-    const response = await fetch(safe, {
-      redirect: "manual",
-      signal: controller.signal,
-      headers: {
+    const response = await pinnedGet(
+      target,
+      {
         accept: "text/html,application/xhtml+xml",
         "user-agent": "Mozilla/5.0 (compatible; UphaarLinkPreview/1.0)",
       },
-    });
+      1_000_000,
+    );
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
       if (!location) throw new ValidationError("Could not read that product page.");
-      return readPage(new URL(location, safe).toString(), hops + 1);
+      return readPage(new URL(location, target.href).toString(), hops + 1);
     }
-    if (!response.ok) throw new ValidationError("Could not read that product page.");
+    if (response.status < 200 || response.status >= 300) throw new ValidationError("Could not read that product page.");
     const type = response.headers.get("content-type") ?? "";
     if (!type.includes("html") && !type.includes("xml")) {
       throw new ValidationError("That page does not look like a product listing. Type the name and price instead.");
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    const html = new TextDecoder().decode(bytes.subarray(0, 1_000_000));
-    return { url: safe, html };
+    const html = new TextDecoder().decode(response.body);
+    return { url: target.href, html };
   } catch (err) {
     if (err instanceof ValidationError) throw err;
     throw new ValidationError("Could not read that product page. Type the name and price instead.");
-  } finally {
-    clearTimeout(timer);
   }
 }
 

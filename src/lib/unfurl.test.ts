@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fallbackProduct, isPrivateAddress, looksLikeBlockedPage, parseProductHtml, rupeesFromPrice } from "./unfurl";
+import { addressFromHost, fallbackProduct, isPrivateAddress, looksLikeBlockedPage, parseProductHtml, rupeesFromPrice } from "./unfurl";
 
 assert.equal(isPrivateAddress("127.0.0.1"), true);
 assert.equal(isPrivateAddress("10.1.2.3"), true);
@@ -7,6 +7,16 @@ assert.equal(isPrivateAddress("192.168.1.9"), true);
 assert.equal(isPrivateAddress("169.254.169.254"), true);
 assert.equal(isPrivateAddress("8.8.8.8"), false);
 assert.equal(isPrivateAddress("::1"), true);
+assert.equal(addressFromHost("2130706433"), "127.0.0.1");
+assert.equal(isPrivateAddress(addressFromHost("2130706433") ?? ""), true);
+assert.equal(addressFromHost("8.8.8.8"), "8.8.8.8");
+assert.equal(isPrivateAddress("::ffff:7f00:1"), true);
+assert.equal(isPrivateAddress("::ffff:a9fe:a9fe"), true);
+assert.equal(isPrivateAddress("0:0:0:0:0:ffff:7f00:1"), true);
+assert.equal(isPrivateAddress("::ffff:127.0.0.1"), true);
+assert.equal(isPrivateAddress("::ffff:8.8.8.8"), false);
+assert.equal(addressFromHost("::ffff:7f00:1"), "127.0.0.1");
+assert.equal(addressFromHost("::ffff:a9fe:a9fe"), "169.254.169.254");
 
 assert.equal(rupeesFromPrice("1,299", null), 1299);
 assert.equal(rupeesFromPrice("19.99", "USD"), null);
