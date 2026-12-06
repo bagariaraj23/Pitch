@@ -38,26 +38,36 @@ export default async function HomePage() {
       </section>
       <section className="mx-auto max-w-5xl px-5 pb-16">
         <p className="kicker">How it works</p>
-        <h2 className="mt-2 max-w-md text-4xl leading-none">One list. Products, not guesses.</h2>
+        <h2 className="mt-2 max-w-md text-3xl leading-none sm:text-4xl">One list. Products, not guesses.</h2>
         <NoteTable />
       </section>
       <section className="mx-auto max-w-5xl px-5 pb-20">
-        <hr className="rule" />
-        <ol className="mt-8 grid gap-6 md:grid-cols-3">
-          <li>
-            <p className="kicker">01</p>
-            <p className="mt-2 text-lg">Start a list for someone, a swap, or a fund, and send the link.</p>
+        <p className="kicker">The order</p>
+        <h2 className="mt-2 max-w-lg text-3xl leading-none sm:text-4xl">From a link to a taken gift.</h2>
+        <ol className="step-row">
+          <li className="step">
+            <span className="step-mark">01</span>
+            <div>
+              <h3 className="display text-2xl leading-none">Send the link</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Start a list for someone, a swap, or a fund, and send the link.</p>
+            </div>
           </li>
-          <li>
-            <p className="kicker">02</p>
-            <p className="mt-2 text-lg">Paste shop links. Each one becomes a product with a price.</p>
+          <li className="step">
+            <span className="step-mark">02</span>
+            <div>
+              <h3 className="display text-2xl leading-none">Paste the products</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Paste shop links. Each one becomes a product with a price.</p>
+            </div>
           </li>
-          <li>
-            <p className="kicker">03</p>
-            <p className="mt-2 text-lg">Claim a gift. It stays marked taken so nobody buys it twice.</p>
+          <li className="step">
+            <span className="step-mark">03</span>
+            <div>
+              <h3 className="display text-2xl leading-none">Claim the gift</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Claim a gift. It stays marked taken so nobody buys it twice.</p>
+            </div>
           </li>
         </ol>
-        <p className="mt-10 text-sm text-muted-foreground">
+        <p className="mt-2 border-t border-border pt-5 text-sm text-muted-foreground md:mt-8">
           The phone app and this website share one account.
         </p>
       </section>
