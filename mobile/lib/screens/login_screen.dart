@@ -63,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final auth = context.read<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Pitch')),
+      appBar: AppBar(title: const Text('Uphaar')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [

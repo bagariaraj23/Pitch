@@ -24,9 +24,9 @@ export default async function YoursPage() {
       <ul className="mt-8">
         {occasions.map((occasion) => (
           <li key={occasion.code} className="border-b border-border py-4">
-            <Link href={`/o/${occasion.code}`} className="flex items-baseline justify-between gap-4">
+            <Link href={`/o/${occasion.code}`} className="group flex items-baseline justify-between gap-4">
               <span>
-                <span className="display block text-3xl">{occasion.title}</span>
+                <span className="display block text-3xl underline-offset-4 group-hover:underline">{occasion.title}</span>
                 <span className="text-sm text-muted-foreground">
                   For {occasion.honoreeName} · {occasionLabel(occasion.occasionType)} · {occasion.potPrivacy === "ANONYMOUS" ? "Anonymous pot" : "Visible to the receiver"}
                 </span>

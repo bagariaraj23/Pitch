@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-const secretGlobals = globalThis as typeof globalThis & { __pitchSecrets?: Record<string, string> };
+const secretGlobals = globalThis as typeof globalThis & { __uphaarSecrets?: Record<string, string> };
 
 function signingSecret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET") {
   const configured = process.env[name]?.trim();
@@ -14,9 +14,9 @@ function signingSecret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET") {
     throw new Error("Sign-in is not configured.");
   }
   if (configured && configured.length >= 16) return configured;
-  secretGlobals.__pitchSecrets ??= {};
-  secretGlobals.__pitchSecrets[name] ??= randomBytes(32).toString("hex");
-  return secretGlobals.__pitchSecrets[name];
+  secretGlobals.__uphaarSecrets ??= {};
+  secretGlobals.__uphaarSecrets[name] ??= randomBytes(32).toString("hex");
+  return secretGlobals.__uphaarSecrets[name];
 }
 
 export interface JWTPayload {
@@ -92,7 +92,7 @@ export function toPublicUser(user: {
     birthdayDay: user.birthdayDay,
     birthdayMonth: user.birthdayMonth,
     hasAvatar: user.hasAvatar ?? Boolean(user.avatarType),
-    listed: user.listed ?? true,
+    listed: user.listed ?? false,
   };
 }
 
@@ -188,7 +188,7 @@ export async function getViewer(request?: Request): Promise<PublicUser | null> {
     if (fromHeader) return fromHeader;
   }
   const jar = await cookies();
-  return userFromToken(jar.get("pitch_access")?.value);
+  return userFromToken(jar.get("uphaar_access")?.value);
 }
 
 export function slugify(value: string) {
@@ -205,5 +205,5 @@ export function shortId() {
   return createHash("sha1").update(randomUUID()).digest("hex").slice(0, 5);
 }
 
-export const ACCESS_COOKIE = "pitch_access";
-export const REFRESH_COOKIE = "pitch_refresh";
+export const ACCESS_COOKIE = "uphaar_access";
+export const REFRESH_COOKIE = "uphaar_refresh";

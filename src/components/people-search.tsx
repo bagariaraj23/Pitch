@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export function PeopleSearch({ query }: { query: string }) {
@@ -17,13 +18,16 @@ export function PeopleSearch({ query }: { query: string }) {
         router.push(next ? `/people?q=${encodeURIComponent(next)}` : "/people");
       }}
     >
-      <Input
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        placeholder="A name, a city, or something they like"
-        className="h-10"
-        aria-label="Find a person"
-      />
+      <div className="flex gap-2">
+        <Input
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder="A name, a city, or something they like"
+          className="h-10"
+          aria-label="Find a person"
+        />
+        <Button type="submit" variant="outline" className="h-10">Find</Button>
+      </div>
     </form>
   );
 }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pitch/format.dart';
+import 'package:uphaar/format.dart';
 
 void main() {
   test('formats rupees in Indian grouping', () {

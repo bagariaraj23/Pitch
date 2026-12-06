@@ -9,6 +9,7 @@ const bodySchema = z.object({
   displayName: z.string().trim().min(2, "Name must be at least 2 characters.").max(60, "That name is too long."),
   email: z.string().trim().email("Enter a valid email.").max(180),
   password: passwordSchema,
+  ofAge: z.literal(true, { error: "Uphaar is for people who are 16 or older." }),
 });
 
 export async function POST(request: Request) {
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
         email,
         displayName: parsed.data.displayName,
         handle,
+        listed: false,
         passwordHash: await AuthService.hashPassword(parsed.data.password),
       },
       select: publicUserSelect,

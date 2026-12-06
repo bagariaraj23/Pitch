@@ -1,4 +1,4 @@
-package app.pitch.pitch
+package app.uphaar.uphaar
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -33,7 +33,7 @@ export async function startContribution(input: {
 
   const keyId = process.env.RAZORPAY_KEY_ID as string;
   const keySecret = process.env.RAZORPAY_KEY_SECRET as string;
-  const receipt = `pitch_${contribution.id.replace(/-/g, "").slice(0, 20)}`;
+  const receipt = `uphaar_${contribution.id.replace(/-/g, "").slice(0, 20)}`;
   const response = await fetch("https://api.razorpay.com/v1/orders", {
     method: "POST",
     headers: {
