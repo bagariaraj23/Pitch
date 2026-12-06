@@ -58,14 +58,12 @@ function GoogleMark() {
 
 export function GoogleSignIn({
   next = "/home",
-  requireAge = false,
   mode = "session",
   linked = false,
   onError,
   onLinked,
 }: {
   next?: string;
-  requireAge?: boolean;
   mode?: "session" | "link";
   linked?: boolean;
   onError?: (message: string) => void;
@@ -78,10 +76,7 @@ export function GoogleSignIn({
   const [clientId, setClientId] = useState<string | null>(null);
   const [known, setKnown] = useState(false);
   const [problem, setProblem] = useState("");
-  const [ofAge, setOfAge] = useState(false);
   const [done, setDone] = useState(linked);
-  const ofAgeRef = useRef(false);
-  ofAgeRef.current = ofAge;
 
   useEffect(() => {
     setDone(linked);
@@ -105,7 +100,7 @@ export function GoogleSignIn({
   }, []);
 
   useEffect(() => {
-    if (!clientId || done || (requireAge && !ofAge)) return;
+    if (!clientId || done) return;
     let cancelled = false;
     (async () => {
       try {
@@ -123,9 +118,7 @@ export function GoogleSignIn({
               return;
             }
             const path = mode === "link" ? "/api/auth/link-google" : "/api/auth/google";
-            const body = mode === "link"
-              ? { idToken: credential }
-              : { idToken: credential, ...(ofAgeRef.current ? { ofAge: true } : {}) };
+            const body = { idToken: credential };
             void api<{ user?: { accountReady?: boolean } }>(path, { method: "POST", body: JSON.stringify(body) })
               .then((data) => {
                 if (mode === "link") {
@@ -153,7 +146,7 @@ export function GoogleSignIn({
           type: "standard",
           theme: "outline",
           size: "large",
-          text: mode === "link" ? "continue_with" : requireAge ? "signup_with" : "signin_with",
+          text: mode === "link" ? "continue_with" : "signin_with",
           shape: "rectangular",
           width,
           logo_alignment: "left",
@@ -165,38 +158,23 @@ export function GoogleSignIn({
     return () => {
       cancelled = true;
     };
-  }, [clientId, done, mode, next, ofAge, requireAge, router]);
+  }, [clientId, done, mode, next, router]);
 
   if (done && mode === "link") {
     return <p className="text-sm text-muted-foreground">Google is linked to this email.</p>;
   }
 
-  const waitingOnAge = requireAge && !ofAge;
-  const showFallback = !known || !clientId || waitingOnAge || Boolean(problem);
+  const showFallback = !known || !clientId || Boolean(problem);
 
   return (
     <div className={mode === "session" ? "space-y-3" : "space-y-2"}>
       <p className="text-sm font-medium">{mode === "link" ? "Link Google" : "Continue with Google"}</p>
-      {requireAge && (
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={ofAge}
-            onChange={(event) => {
-              setOfAge(event.target.checked);
-              setProblem("");
-            }}
-          />
-          <span>I am 16 or older.</span>
-        </label>
-      )}
       {problem && <p className="text-sm text-destructive">{problem}</p>}
       {showFallback && (
         <button
           type="button"
           className="inline-flex h-10 w-full max-w-[320px] items-center justify-center gap-3 rounded-md border border-foreground/15 bg-white px-3 text-sm text-foreground shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={!known || waitingOnAge}
+          disabled={!known}
           onClick={() => {
             if (!clientId) {
               const message = "Google sign-in is not set up on this server yet.";
@@ -210,7 +188,6 @@ export function GoogleSignIn({
         </button>
       )}
       <div ref={host} className={showFallback ? "hidden" : "min-h-10 w-full max-w-[320px]"} />
-      {waitingOnAge && <p className="text-xs text-muted-foreground">Confirm you are 16 or older to use Google.</p>}
     </div>
   );
 }

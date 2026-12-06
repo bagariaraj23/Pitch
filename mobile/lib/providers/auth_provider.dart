@@ -40,13 +40,12 @@ class AuthProvider extends ChangeNotifier {
       'displayName': name,
       'email': email,
       'password': password,
-      'ofAge': true,
     });
     await _keep(data);
   }
 
   /// Returns false when the person closes the Google account picker.
-  Future<bool> signInWithGoogle({required bool ofAge}) async {
+  Future<bool> signInWithGoogle() async {
     final result = await GoogleSignInService().signInWithAccountPicker();
     if (result is GoogleSignInNativeCancelled) return false;
     if (result is! GoogleSignInNativeSuccess) {
@@ -55,7 +54,6 @@ class AuthProvider extends ChangeNotifier {
     }
     final data = await api.postJson('/api/auth/google', {
       'idToken': result.idToken,
-      if (ofAge) 'ofAge': true,
     });
     await _keep(data);
     return true;

@@ -19,7 +19,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _signup = false;
   bool _busy = false;
   bool _obscure = true;
-  bool _ofAge = false;
   String _error = '';
 
   void _switchMode() {
@@ -30,7 +29,6 @@ class _LoginScreenState extends State<LoginScreen> {
       _signup = !_signup;
       _error = '';
       _obscure = true;
-      _ofAge = false;
     });
   }
 
@@ -83,16 +81,8 @@ class _LoginScreenState extends State<LoginScreen> {
               ? 'Same account as the website. Use 8 or more characters, with upper and lower case and a number.'
               : 'Use your email, or the name on the account. A missing account is not a wrong password.'),
           const SizedBox(height: 16),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _ofAge,
-            onChanged: _busy ? null : (value) => setState(() => _ofAge = value ?? false),
-            title: const Text('I am 16 or older.'),
-            subtitle: const Text('Needed for a new account, including Google. Uphaar does not ask for a birth year.'),
-            controlAffinity: ListTileControlAffinity.leading,
-          ),
           OutlinedButton.icon(
-            onPressed: _busy || !_ofAge
+            onPressed: _busy
                 ? null
                 : () async {
                     setState(() {
@@ -100,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       _error = '';
                     });
                     try {
-                      final joined = await auth.signInWithGoogle(ofAge: true);
+                      final joined = await auth.signInWithGoogle();
                       if (!joined || !mounted) return;
                       final ready = context.read<AuthProvider>().user?['accountReady'] != false;
                       context.go(ready ? '/' : '/welcome');
@@ -157,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           const SizedBox(height: 12),
           FilledButton(
-            onPressed: _busy || (_signup && !_ofAge)
+            onPressed: _busy
                 ? null
                 : () => _run(() => _signup
                     ? auth.signup(_name.text.trim(), _email.text.trim(), _password.text)
