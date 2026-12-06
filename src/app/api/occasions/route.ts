@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return error("Name the list, say who it is for, and choose whether the pot names people.");
   const groupList = parsed.data.occasionType === "SECRET_SANTA" || parsed.data.occasionType === "KITTY" || parsed.data.occasionType === "FUND" || parsed.data.occasionType === "TRIP_RETURN";
   if (!parsed.data.selfHonoree && !groupList && !parsed.data.honoreeEmail && !parsed.data.linkedHandle) {
-    return error("Add their email, or pick their Pitch page. Only that person can claim the list.");
+    return error("Add their email, or pick their Uphaar page. Only that person can claim the list.");
   }
 
   try {
