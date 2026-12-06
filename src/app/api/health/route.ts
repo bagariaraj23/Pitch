@@ -1,3 +1,4 @@
+import { databaseStore } from "@/lib/database-url";
 import { prisma } from "@/lib/prisma";
 import { json } from "@/lib/http";
 import { razorpayReady } from "@/lib/payments";
@@ -12,6 +13,7 @@ export async function GET() {
   return json({
     ok: database === "ok",
     database,
+    store: databaseStore(),
     payments: razorpayReady() ? "ready" : "off",
     cache: process.env.REDIS_REST_URL ? "redis" : "memory",
   });

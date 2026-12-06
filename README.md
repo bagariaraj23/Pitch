@@ -66,6 +66,13 @@ The site listens on port **3847**.
 
 Without Docker, create a database named `uphaar` and put its URL in `DATABASE_URL`.
 
+The published site stores rows in the Neon project **Uphaar**, branch `production`, database `neondb`, when these environment variables are set on the app:
+
+- `UPHAAR_DATABASE_URL` — pooled connection string
+- `UPHAAR_DIRECT_URL` — direct connection string, used when the app is built so Prisma can migrate
+
+Add them under Secrets for the Uphaar app at [cursor.com/dashboard/apps](https://cursor.com/dashboard/apps). Copy both strings from the Neon console for that branch. Leave the passwords out of git and out of chat. Until those two are set, the published app keeps using the database Cursor attached. `GET /api/health` reports `"store":"neon"` once the pooled string is in use.
+
 ## Run the app
 
 ```bash
