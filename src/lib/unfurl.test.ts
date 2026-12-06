@@ -15,6 +15,17 @@ assert.equal(isPrivateAddress("::ffff:a9fe:a9fe"), true);
 assert.equal(isPrivateAddress("0:0:0:0:0:ffff:7f00:1"), true);
 assert.equal(isPrivateAddress("::ffff:127.0.0.1"), true);
 assert.equal(isPrivateAddress("::ffff:8.8.8.8"), false);
+assert.equal(isPrivateAddress("0:0:0:0:0:0:0:1"), true);
+assert.equal(isPrivateAddress("64:ff9b::7f00:1"), true);
+assert.equal(isPrivateAddress("64:ff9b::127.0.0.1"), true);
+assert.equal(isPrivateAddress("64:ff9b::808:808"), true);
+assert.equal(isPrivateAddress("64:ff9b:1::a9fe:a9fe"), true);
+assert.equal(isPrivateAddress("2002:7f00:1::"), true);
+assert.equal(isPrivateAddress("2001:0::80ff:fffe"), true);
+assert.equal(isPrivateAddress("::7f00:1"), true);
+assert.equal(isPrivateAddress("::ffff:0:7f00:1"), true);
+assert.equal(isPrivateAddress("2001:4860:4860::8888"), false);
+assert.equal(isPrivateAddress("febf::1"), true);
 assert.equal(addressFromHost("::ffff:7f00:1"), "127.0.0.1");
 assert.equal(addressFromHost("::ffff:a9fe:a9fe"), "169.254.169.254");
 
