@@ -30,10 +30,6 @@ const questions = [
     body: "Uphaar asks the shop page for its preview. When the shop sends one, the name, photo, and price fill in, and Uphaar keeps its own copy of the photo. Blinkit, Zepto, Swiggy Instamart, BigBasket, Flipkart, and Amazon usually refuse that request. The name still comes from the link. Add a photo if you have one. The link still opens the product.",
   },
   {
-    title: "How old do I have to be?",
-    body: "16 or older. Uphaar does not ask for a birth year.",
-  },
-  {
     title: "What is the fund?",
     body: "A chip-in toward one goal. It stays unpaid until Razorpay confirms it. On a named pot, the person receiving sees who paid. On an anonymous pot, they do not.",
   },

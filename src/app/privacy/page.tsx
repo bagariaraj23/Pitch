@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       lede="6 December 2026. Uphaar is a shared list for a gift. It is not a shop."
     >
       <ProseSection title="Your account">
-        <p>An account holds your name, email, a password that is stored as a hash, and a handle that becomes your page address. You need to be 16 or older. Uphaar does not ask for a birth year.</p>
+        <p>An account holds your name, email, a password that is stored as a hash, and a handle that becomes your page address. Uphaar does not ask for a birth year.</p>
         <p>Signing in with Google gives Uphaar the email Google has verified and the name on that account. Uphaar checks Google’s signed token. It does not see the Google password, and it does not keep a Google access token. A new Google account chooses a page name and a password before the rest of Uphaar opens. An email that already has a password is not taken over by Google until you sign in and link it yourself. Google can be removed later, once a password is set.</p>
       </ProseSection>
       <ProseSection title="Your page">

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/button";
@@ -20,7 +19,6 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [ofAge, setOfAge] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -30,7 +28,6 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
     setEmail("");
     setPassword("");
     setShowPassword(false);
-    setOfAge(false);
     setError("");
   }
 
@@ -59,10 +56,6 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
         setError(passwordProblem);
         return;
       }
-      if (!ofAge) {
-        setError("Uphaar is for people who are 16 or older.");
-        return;
-      }
     } else if (!password) {
       setError("Enter your password.");
       return;
@@ -75,7 +68,7 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
         method: "POST",
         body: JSON.stringify(
           signingUp
-            ? { displayName: displayName.trim(), email: identifier, password, ofAge: true }
+            ? { displayName: displayName.trim(), email: identifier, password }
             : { email: identifier, password },
         ),
       });
@@ -99,7 +92,7 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
               : "Use the email you signed up with, or the name on the account."}
           </p>
         </div>
-        <GoogleSignIn next={next} requireAge onError={setError} />
+        <GoogleSignIn next={next} onError={setError} />
         <div className="flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-muted-foreground">
           <span className="h-px flex-1 bg-foreground/10" />
           or use email
@@ -163,17 +156,6 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
             <p className="text-xs text-muted-foreground">At least 8 characters, with upper and lower case and a number.</p>
           )}
         </div>
-        {signingUp && (
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={ofAge} onChange={(event) => setOfAge(event.target.checked)} />
-            <span>
-              I am 16 or older.
-              <span className="mt-1 block text-xs text-muted-foreground">
-                Uphaar does not ask for a birth year. The <Link href="/terms" className="underline underline-offset-4">terms</Link> and the <Link href="/privacy" className="underline underline-offset-4">privacy note</Link> say what a claim is, and who can see a list.
-              </span>
-            </span>
-          </label>
-        )}
         {error && (
           <div className="flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
             <p>{error}</p>

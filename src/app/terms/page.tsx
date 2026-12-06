@@ -14,9 +14,6 @@ export default function TermsPage() {
       <ProseSection title="What Uphaar is">
         <p>Uphaar lets you share what you want, and lets someone reserve a gift so it is not bought twice. Uphaar is not a shop, not a courier, and not a party to the purchase.</p>
       </ProseSection>
-      <ProseSection title="Age">
-        <p>You have to be 16 or older. Uphaar does not collect a birth year. The confirmation at signup is the check.</p>
-      </ProseSection>
       <ProseSection title="Your page and your lists">
         <p>You are responsible for what you put on a page or a list: the words, the photo, and the links. A list link is enough for someone to read that list. Your handle is enough for someone to open your page. People you share a list with can see your page from People. Everyone else sees it there only if you opt in.</p>
       </ProseSection>
