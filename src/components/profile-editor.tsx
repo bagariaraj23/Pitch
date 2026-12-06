@@ -12,7 +12,7 @@ import { BIRTHDAY_MONTHS } from "@/lib/profile";
 import { shopPreviewHint } from "@/lib/shop-copy";
 import { formatInr } from "@/lib/money";
 import type { ShelfWish } from "@/components/shelf";
-import { GoogleSignIn } from "@/components/google-sign-in";
+import { SignInMethods } from "@/components/sign-in-methods";
 import { Portrait } from "@/components/portrait";
 import { ProductPicture, uploadItemPhoto, useLocalPhoto } from "@/components/product-picture";
 
@@ -30,6 +30,7 @@ type User = {
   birthdayMonth: number | null;
   hasAvatar: boolean;
   listed: boolean;
+  hasPassword?: boolean;
   googleLinked?: boolean;
 };
 
@@ -136,7 +137,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
           </div>
         </div>
         <p className="text-sm text-muted-foreground">/u/{form.handle} · {form.email}</p>
-        <GoogleSignIn mode="link" linked={form.googleLinked} onError={setError} />
+        <SignInMethods email={form.email} hasPassword={Boolean(form.hasPassword)} googleLinked={Boolean(form.googleLinked)} />
         <Field label="Name" value={form.displayName} onChange={(value) => set("displayName", value)} />
         <Field label="City" value={form.city} onChange={(value) => set("city", value)} placeholder="Pune" />
         <div className="grid grid-cols-2 gap-3">

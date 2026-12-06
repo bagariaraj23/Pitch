@@ -8,7 +8,6 @@ import { safeHttpUrl } from "@/lib/security";
 export default async function MePage() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login?next=/me");
-  const account = await prisma.user.findUnique({ where: { id: viewer.id }, select: { googleSub: true } });
   const wishes = await prisma.wishlistItem.findMany({
     where: { ownerId: viewer.id, occasionId: null, status: { not: "REMOVED" } },
     orderBy: { createdAt: "desc" },
@@ -17,7 +16,7 @@ export default async function MePage() {
   return (
     <main>
       <ProfileEditor
-        user={{ ...viewer, googleLinked: Boolean(account?.googleSub) }}
+        user={viewer}
         wishes={wishes.map((wish) => ({
           id: wish.id,
           title: wish.title,
