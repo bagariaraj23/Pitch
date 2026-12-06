@@ -145,7 +145,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
       id: item.id,
       title: item.title,
       url: safeHttpUrl(item.url),
-      imageUrl: publicImageUrl(item),
+      imageUrl: publicImageUrl(item, occasion.code),
       merchant: item.merchant,
       note: item.note,
       amountPaise: item.amountPaise,

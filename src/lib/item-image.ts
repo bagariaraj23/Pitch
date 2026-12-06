@@ -3,9 +3,35 @@ import { cacheDel } from "@/lib/cache";
 import { fetchPublicImage } from "@/lib/remote-image";
 import { safeHttpUrl } from "@/lib/security";
 
-export function publicImageUrl(item: { id: string; imageType: string; imageUrl: string }) {
-  if (item.imageType) return `/api/items/${item.id}/image`;
+export function publicImageUrl(item: { id: string; imageType: string; imageUrl: string }, occasionCode?: string) {
+  if (item.imageType) {
+    const path = `/api/items/${item.id}/image`;
+    if (!occasionCode) return path;
+    return `${path}?code=${encodeURIComponent(occasionCode)}`;
+  }
   return safeHttpUrl(item.imageUrl) ?? "";
+}
+
+/**
+ * Who may receive the stored photo. A listed page is public. An occasion photo
+ * needs the list link or a person already on that list. Anything else stays hidden.
+ */
+export function itemPhotoAccess(input: {
+  status: string;
+  hasImage: boolean;
+  personal: boolean;
+  ownerListed: boolean;
+  profileVisible: boolean;
+  onOccasion: boolean;
+  codeMatches: boolean;
+}) {
+  if (input.status === "REMOVED" || !input.hasImage) return "hidden" as const;
+  if (input.personal) {
+    if (!input.profileVisible) return "hidden" as const;
+    return input.ownerListed ? ("public" as const) : ("private" as const);
+  }
+  if (input.onOccasion || input.codeMatches) return "private" as const;
+  return "hidden" as const;
 }
 
 export async function storeItemImage(itemId: string, bytes: Uint8Array, type: string) {
