@@ -6,7 +6,7 @@ import { clientAddress, rateLimit } from "@/lib/rate-limit";
 export async function GET(request: Request) {
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to find someone.", 401);
-  if (!rateLimit(`search:${viewer.id}:${clientAddress(request)}`, 40, 60 * 1000)) {
+  if (!(await rateLimit(`search:${viewer.id}:${clientAddress(request)}`, 40, 60 * 1000))) {
     return error("Too many searches. Wait a moment.", 429);
   }
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
@@ -14,6 +14,8 @@ export async function GET(request: Request) {
   const handle = slugify(query);
   const people = await prisma.user.findMany({
     where: {
+      listed: true,
+      id: { not: viewer.id },
       OR: [
         { displayName: { contains: query, mode: "insensitive" } },
         ...(handle ? [{ handle: { contains: handle, mode: "insensitive" as const } }] : []),

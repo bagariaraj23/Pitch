@@ -207,7 +207,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
         <p className="kicker">On your shelf</p>
         <h2 className="text-4xl">Things I’d love</h2>
         <p className="text-sm leading-6 text-muted-foreground">
-          Paste a shop link or type the product. When the shop sends a picture, it is kept here. When it doesn't, add a photo of your own. These stay on your page. They do not start a list, and friends see when one is taken, not who is bringing it.
+          Paste a shop link or type the product. When the shop sends a picture, it is kept here. When it does not, add a photo of your own. These stay on your page. They do not start a list, and friends see when one is taken, not who is bringing it.
         </p>
         <div className="flex gap-2">
           <Input
@@ -267,7 +267,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
             onChange={(event) => photo.choose(event.target.files?.[0] ?? null)}
           />
         </label>
-        <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP, under 1.2 MB. Use this when the shop doesn't send a thumbnail.</p>
+        <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP, under 1.2 MB. Use this when the shop does not send a thumbnail.</p>
         {pullNote && <p className="text-sm text-muted-foreground">{pullNote}</p>}
         <Field label="Name" value={wish.title} onChange={(value) => setWish({ ...wish, title: value })} />
         <Field label="Price in rupees" value={wish.amount} onChange={(value) => setWish({ ...wish, amount: value })} />

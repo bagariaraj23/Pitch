@@ -5,6 +5,7 @@ import { getViewer } from "@/lib/auth";
 import { birthdayLabel } from "@/lib/profile";
 import { publicImageUrl } from "@/lib/item-image";
 import { safeHttpUrl } from "@/lib/security";
+import { profileVisibleTo } from "@/lib/visibility";
 import { Shelf } from "@/components/shelf";
 import { Portrait } from "@/components/portrait";
 
@@ -13,15 +14,39 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
   const viewer = await getViewer();
   const user = await prisma.user.findUnique({
     where: { handle },
-    include: {
+    select: {
+      id: true,
+      handle: true,
+      displayName: true,
+      bio: true,
+      likes: true,
+      dislikes: true,
+      sizes: true,
+      city: true,
+      giftNote: true,
+      birthdayDay: true,
+      birthdayMonth: true,
+      avatarType: true,
+      listed: true,
       items: {
         where: { occasionId: null, status: { not: "REMOVED" } },
         orderBy: { createdAt: "desc" },
-        include: { claims: { where: { status: "active" }, select: { claimerId: true } } },
+        select: {
+          id: true,
+          title: true,
+          url: true,
+          imageUrl: true,
+          imageType: true,
+          merchant: true,
+          note: true,
+          amountPaise: true,
+          status: true,
+          claims: { where: { status: "active" }, select: { claimerId: true }, take: 1 },
+        },
       },
     },
   });
-  if (!user) notFound();
+  if (!user || !(await profileVisibleTo(viewer?.id ?? null, user))) notFound();
   const isSelf = viewer?.id === user.id;
   const birthday = birthdayLabel(user.birthdayDay, user.birthdayMonth);
 

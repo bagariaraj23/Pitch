@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Figtree, Fraunces } from "next/font/google";
 import "./globals.css";
 import { AccountGate } from "@/components/account-gate";
+import { SessionKeepAlive } from "@/components/session-keepalive";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ToastProvider, Toaster } from "@/components/ui/toast";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body className={`${sans.variable} ${display.variable} antialiased`}>
         <ToastProvider>
+          <SessionKeepAlive />
           <SiteHeader />
           <AccountGate>{children}</AccountGate>
           <SiteFooter />
