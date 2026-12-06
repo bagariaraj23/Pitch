@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in first.", 401);
-  if (!rateLimit(`link-google:${viewer.id}:${clientAddress(request)}`, 8, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`link-google:${viewer.id}:${clientAddress(request)}`, 8, 60 * 60 * 1000))) {
     return error("Too many attempts to link Google. Try again later.", 429);
   }
 
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
     await prisma.user.update({
       where: { id: viewer.id },
-      data: { googleSub: identity.sub },
+      data: { googleSub: identity.sub, emailVerified: true },
     });
     return json({ googleLinked: true });
   } catch (err) {

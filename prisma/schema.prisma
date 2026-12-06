@@ -13,6 +13,8 @@ model User {
   passwordHash String?  @map("password_hash")
   googleSub    String?  @unique @map("google_sub")
   accountReady Boolean  @default(true) @map("account_ready")
+  emailVerified Boolean @default(false) @map("email_verified")
+  sessionVersion Int     @default(0) @map("session_version")
   handle       String   @unique
   displayName  String   @map("display_name")
   bio           String   @default("")
@@ -37,6 +39,7 @@ model User {
   claims        Claim[]
   contributions Contribution[]
 
+  @@index([listed, displayName])
   @@map("users")
 }
 
@@ -44,11 +47,13 @@ model JWTRefreshToken {
   id           String   @id @default(uuid())
   userId       String   @map("user_id")
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshToken String   @unique @map("refresh_token")
-  expiresAt    DateTime @map("expires_at")
-  createdAt    DateTime @default(now()) @map("created_at")
+  refreshToken String    @unique @map("refresh_token")
+  expiresAt    DateTime  @map("expires_at")
+  consumedAt   DateTime? @map("consumed_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
 
   @@index([userId])
+  @@index([expiresAt])
   @@map("jwt_refresh_tokens")
 }
 
@@ -81,7 +86,7 @@ model Occasion {
   contributions Contribution[]
   ledger        LedgerEntry[]
 
-  @@index([organizerId])
+  @@index([organizerId, createdAt])
   @@index([honoreeId])
   @@index([honoreeEmail])
   @@index([linkedUserId])
@@ -123,8 +128,8 @@ model WishlistItem {
   claims        Claim[]
   contributions Contribution[]
 
-  @@index([occasionId])
-  @@index([ownerId])
+  @@index([occasionId, status])
+  @@index([ownerId, occasionId, createdAt])
   @@map("wishlist_items")
 }
 

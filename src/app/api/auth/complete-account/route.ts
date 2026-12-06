@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in first.", 401);
-  if (!rateLimit(`complete:${viewer.id}:${clientAddress(request)}`, 12, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`complete:${viewer.id}:${clientAddress(request)}`, 12, 60 * 60 * 1000))) {
     return error("Too many attempts. Wait a little, then try again.", 429);
   }
   if (viewer.accountReady) return error("This account is already set up.", 409);

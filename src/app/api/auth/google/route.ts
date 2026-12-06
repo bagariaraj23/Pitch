@@ -20,7 +20,7 @@ function displayNameFrom(name: string, email: string) {
 async function openHandle(name: string) {
   let handle = slugify(name);
   for (let i = 0; i < 5; i += 1) {
-    const exists = await prisma.user.findUnique({ where: { handle } });
+    const exists = await prisma.user.findUnique({ where: { handle }, select: { id: true } });
     if (!exists) return handle;
     handle = `${slugify(name)}-${shortId()}`;
   }
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
 
   const address = clientAddress(request);
-  if (!rateLimit(`google:${address}`, 20, 15 * 60 * 1000)) {
+  if (!(await rateLimit(`google:${address}`, 20, 15 * 60 * 1000))) {
     return error("Too many Google sign-in attempts. Wait a few minutes.", 429);
   }
 
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   try {
     const identity = await verifyGoogleIdToken(parsed.data.idToken);
     if (!identity) return error("That Google sign-in could not be checked. Try again.", 401);
-    if (!rateLimit(`google-sub:${identity.sub}`, 8, 15 * 60 * 1000)) {
+    if (!(await rateLimit(`google-sub:${identity.sub}`, 8, 15 * 60 * 1000))) {
       return error("Too many Google sign-in attempts. Wait a few minutes.", 429);
     }
 
@@ -59,11 +59,29 @@ export async function POST(request: Request) {
 
     const byEmail = await prisma.user.findUnique({
       where: { email: identity.email },
-      select: { id: true, googleSub: true, passwordHash: true },
+      select: { id: true, googleSub: true, emailVerified: true },
     });
     if (byEmail) {
       if (byEmail.googleSub && byEmail.googleSub !== identity.sub) {
         return error("This email is already linked to a different Google account.", 409);
+      }
+      // A password alone never proved this inbox. Google just did, so the proven owner takes the account and the old password stops working.
+      if (!byEmail.emailVerified) {
+        const adopted = await prisma.$transaction(async (tx) => {
+          const user = await tx.user.update({
+            where: { id: byEmail.id },
+            data: {
+              googleSub: identity.sub,
+              emailVerified: true,
+              passwordHash: null,
+              sessionVersion: { increment: 1 },
+            },
+            select: sessionUserSelect,
+          });
+          await tx.jWTRefreshToken.deleteMany({ where: { userId: byEmail.id } });
+          return user;
+        });
+        return startSession(adopted);
       }
       return error("An account already uses this email. Sign in with your password, then link Google from your page.", 409);
     }
@@ -78,6 +96,7 @@ export async function POST(request: Request) {
         listed: false,
         passwordHash: null,
         googleSub: identity.sub,
+        emailVerified: true,
         accountReady: false,
       },
       select: sessionUserSelect,
