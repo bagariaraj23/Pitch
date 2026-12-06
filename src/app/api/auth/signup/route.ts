@@ -14,7 +14,7 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   const blocked = blockedOrigin(request);
   if (blocked) return blocked;
-  if (!rateLimit(`signup:${clientAddress(request)}`, 5, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`signup:${clientAddress(request)}`, 5, 60 * 60 * 1000))) {
     return error("Too many new accounts from this network. Try again later.", 429);
   }
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 
     let handle = slugify(parsed.data.displayName);
     for (let i = 0; i < 5; i += 1) {
-      const exists = await prisma.user.findUnique({ where: { handle } });
+      const exists = await prisma.user.findUnique({ where: { handle }, select: { id: true } });
       if (!exists) break;
       handle = `${slugify(parsed.data.displayName)}-${shortId()}`;
     }
@@ -43,6 +43,7 @@ export async function POST(request: Request) {
         handle,
         listed: false,
         passwordHash: await AuthService.hashPassword(parsed.data.password),
+        emailVerified: false,
       },
       select: sessionUserSelect,
     });

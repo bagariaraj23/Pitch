@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 
   const identifier = parsed.data.email;
   const address = clientAddress(request);
-  if (!rateLimit(`login:${address}:${identifier.toLowerCase()}`, 8, 15 * 60 * 1000) || !rateLimit(`login-ip:${address}`, 30, 15 * 60 * 1000)) {
+  if (!(await rateLimit(`login:${address}:${identifier.toLowerCase()}`, 8, 15 * 60 * 1000)) || !(await rateLimit(`login-ip:${address}`, 30, 15 * 60 * 1000))) {
     return error("Too many sign-in attempts. Wait a few minutes.", 429);
   }
 

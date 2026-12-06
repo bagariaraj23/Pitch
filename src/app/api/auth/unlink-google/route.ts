@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in first.", 401);
-  if (!rateLimit(`unlink-google:${viewer.id}:${clientAddress(request)}`, 8, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`unlink-google:${viewer.id}:${clientAddress(request)}`, 8, 60 * 60 * 1000))) {
     return error("Too many attempts. Try again later.", 429);
   }
   if (!viewer.googleLinked) return json({ googleLinked: false });
