@@ -43,7 +43,7 @@ base64 -i uphaar-upload.jks | pbcopy
 
 6. For Google sign-in on a signed release, add that keystore’s SHA-1 in the Firebase Android app settings (and the matching OAuth client in Google Cloud).
 
-Do not commit the upload keystore or the App Distribution service-account JSON. The Android client file `google-services.json` belongs in `mobile/android/app/`. The Google services plugin (4.6.0) and Firebase Analytics (BoM 35.2.0) are already on the Android app module. The plugin reads the config file when that file is present.
+Do not commit the upload keystore or the App Distribution service-account JSON. The Android client file `google-services.json` belongs in `mobile/android/app/`. The project Gradle file declares the Google services plugin 4.6.0, and the app module applies it. Firebase Analytics comes from BoM 35.2.0. The Android build reads that config file, so the downloaded `google-services.json` has to be in that folder.
 
 ### iOS and TestFlight, once
 
