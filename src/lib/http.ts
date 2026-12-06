@@ -3,6 +3,7 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, toPublicUser, type PublicUser } from "@/
 import { clientErrorText } from "@/lib/client-error";
 import { AppError } from "@/lib/errors";
 import { assertBrowserOrigin } from "@/lib/security";
+import { ACCESS_MAX_AGE, REFRESH_MAX_AGE } from "@/lib/session-time";
 
 const secure = process.env.NODE_ENV === "production";
 
@@ -49,15 +50,15 @@ export function fromError(err: unknown) {
   if (err instanceof Error && err.message === "Sign-in is not configured.") {
     return error("Sign-in is not configured.", 503);
   }
-  console.error(err);
+  console.error(clientErrorText(err));
   if (process.env.NODE_ENV === "production") return error("Something went wrong.", 500);
   return error(clientErrorText(err), 500);
 }
 
 export function withSession(body: unknown, accessToken: string, refreshToken: string, status = 200) {
   const response = json(body, status);
-  const access = cookie(ACCESS_COOKIE, accessToken, 60 * 60 * 24);
-  const refresh = cookie(REFRESH_COOKIE, refreshToken, 60 * 60 * 24 * 30);
+  const access = cookie(ACCESS_COOKIE, accessToken, ACCESS_MAX_AGE);
+  const refresh = cookie(REFRESH_COOKIE, refreshToken, REFRESH_MAX_AGE);
   response.cookies.set(access.name, access.value, access.options);
   response.cookies.set(refresh.name, refresh.value, refresh.options);
   return response;

@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { cookies } from "next/headers";
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ACCESS_MAX_AGE } from "@/lib/session-time";
 
 const secretGlobals = globalThis as typeof globalThis & { __uphaarSecrets?: Record<string, string> };
 
@@ -22,6 +23,7 @@ function signingSecret(name: "JWT_SECRET" | "JWT_REFRESH_SECRET") {
 export interface JWTPayload {
   userId: string;
   email: string;
+  sv?: number;
 }
 
 export const publicUserSelect = {
@@ -40,6 +42,7 @@ export const publicUserSelect = {
   avatarType: true,
   listed: true,
   accountReady: true,
+  emailVerified: true,
   createdAt: true,
 } as const;
 
@@ -48,6 +51,7 @@ export const sessionUserSelect = {
   ...publicUserSelect,
   passwordHash: true,
   googleSub: true,
+  sessionVersion: true,
 } as const;
 
 const userSelect = sessionUserSelect;
@@ -68,6 +72,7 @@ export type PublicUser = {
   hasAvatar: boolean;
   listed: boolean;
   accountReady: boolean;
+  emailVerified: boolean;
   hasPassword: boolean;
   googleLinked: boolean;
 };
@@ -89,6 +94,7 @@ export function toPublicUser(user: {
   hasAvatar?: boolean;
   listed?: boolean;
   accountReady?: boolean;
+  emailVerified?: boolean;
   passwordHash?: string | null;
   googleSub?: string | null;
   hasPassword?: boolean;
@@ -110,21 +116,27 @@ export function toPublicUser(user: {
     hasAvatar: user.hasAvatar ?? Boolean(user.avatarType),
     listed: user.listed ?? false,
     accountReady: user.accountReady ?? true,
+    emailVerified: user.emailVerified ?? Boolean(user.googleSub),
     hasPassword: user.hasPassword ?? Boolean(user.passwordHash),
     googleLinked: user.googleLinked ?? Boolean(user.googleSub),
   };
 }
 
 export class AuthService {
-  static generateAccessToken(user: Pick<User, "id" | "email">) {
-    return jwt.sign({ userId: user.id, email: user.email }, signingSecret("JWT_SECRET"), { expiresIn: "24h" });
+  static generateAccessToken(user: Pick<User, "id" | "email"> & { sessionVersion?: number }) {
+    return jwt.sign(
+      { userId: user.id, email: user.email, sv: user.sessionVersion ?? 0 },
+      signingSecret("JWT_SECRET"),
+      { expiresIn: ACCESS_MAX_AGE },
+    );
   }
 
-  static generateRefreshToken(user: Pick<User, "id" | "email">) {
-    return jwt.sign({ userId: user.id, email: user.email }, signingSecret("JWT_REFRESH_SECRET"), {
-      expiresIn: "30d",
-      jwtid: randomUUID(),
-    });
+  static generateRefreshToken(user: Pick<User, "id" | "email"> & { sessionVersion?: number }) {
+    return jwt.sign(
+      { userId: user.id, email: user.email, sv: user.sessionVersion ?? 0 },
+      signingSecret("JWT_REFRESH_SECRET"),
+      { expiresIn: "30d", jwtid: randomUUID() },
+    );
   }
 
   static verifyAccessToken(token: string): JWTPayload | null {
@@ -163,20 +175,33 @@ export class AuthService {
     });
   }
 
-  /** Deletes the stored hash. A second use of the same token finds nothing. */
+  /**
+   * Deletes the stored hash. A second use of the same token is reuse.
+   * A token from before the session version moved is stale, and must not sign everyone else out.
+   */
   static async consumeRefreshToken(refreshToken: string) {
+    const payload = AuthService.verifyRefreshToken(refreshToken);
+    if (!payload) return { status: "invalid" as const };
     const hash = AuthService.refreshHash(refreshToken);
     return prisma.$transaction(async (tx) => {
       const row = await tx.jWTRefreshToken.findUnique({
         where: { refreshToken: hash },
         include: { user: { select: userSelect } },
       });
-      if (!row || row.expiresAt < new Date()) {
-        if (row) await tx.jWTRefreshToken.delete({ where: { id: row.id } });
-        return null;
+      if (!row) return { status: "reuse" as const };
+      if (row.consumedAt) {
+        const age = Date.now() - row.consumedAt.getTime();
+        return { status: age < 30_000 ? ("race" as const) : ("reuse" as const) };
       }
-      await tx.jWTRefreshToken.delete({ where: { id: row.id } });
-      return row.user;
+      if (row.expiresAt < new Date() || (payload.sv ?? 0) !== row.user.sessionVersion) {
+        await tx.jWTRefreshToken.delete({ where: { id: row.id } });
+        return { status: "invalid" as const };
+      }
+      await tx.jWTRefreshToken.update({ where: { id: row.id }, data: { consumedAt: new Date() } });
+      await tx.jWTRefreshToken.deleteMany({
+        where: { userId: row.userId, consumedAt: { lt: new Date(Date.now() - 30_000) } },
+      });
+      return { status: "ok" as const, user: row.user };
     });
   }
 
@@ -197,7 +222,8 @@ async function userFromToken(token: string | undefined | null) {
     where: { id: payload.userId },
     select: userSelect,
   });
-  return user ? toPublicUser(user) : null;
+  if (!user || (payload.sv ?? 0) !== user.sessionVersion) return null;
+  return toPublicUser(user);
 }
 
 export async function getViewer(request?: Request): Promise<PublicUser | null> {
