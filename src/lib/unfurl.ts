@@ -165,17 +165,85 @@ function decode(value: string) {
     .trim();
 }
 
-function meta(html: string, key: string) {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const patterns = [
-    new RegExp(`<meta[^>]+(?:property|name)=["']${escaped}["'][^>]*content=["']([^"']+)["']`, "i"),
-    new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']${escaped}["']`, "i"),
-  ];
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match?.[1]) return decode(match[1]);
+const MAX_TAG = 2048;
+
+/** A tag, or a bounded skip when the page never closes it. Scanning stays linear. */
+function readTag(html: string, start: number) {
+  const limit = Math.min(html.length, start + MAX_TAG);
+  const end = html.indexOf(">", start);
+  if (end < 0 || end >= limit) return { raw: "", next: limit };
+  return { raw: html.slice(start, end + 1), next: end + 1 };
+}
+
+function attr(tag: string, name: string) {
+  const lower = tag.toLowerCase();
+  const key = name.toLowerCase();
+  let from = 0;
+  while (from < lower.length) {
+    const at = lower.indexOf(key, from);
+    if (at < 0) return "";
+    const before = at === 0 ? " " : lower[at - 1];
+    from = at + key.length;
+    if (before !== " " && before !== "\t" && before !== "\n" && before !== "\r" && before !== "/") continue;
+    let cursor = from;
+    while (cursor < tag.length && tag[cursor] === " ") cursor += 1;
+    if (tag[cursor] !== "=") continue;
+    cursor += 1;
+    while (cursor < tag.length && tag[cursor] === " ") cursor += 1;
+    const quote = tag[cursor];
+    if (quote !== '"' && quote !== "'") continue;
+    const end = tag.indexOf(quote, cursor + 1);
+    if (end < 0) return "";
+    return tag.slice(cursor + 1, end);
   }
   return "";
+}
+
+function meta(html: string, key: string) {
+  const lower = html.toLowerCase();
+  const wanted = key.toLowerCase();
+  let cursor = 0;
+  while (cursor < html.length) {
+    const at = lower.indexOf("<meta", cursor);
+    if (at < 0) return "";
+    const tag = readTag(html, at);
+    cursor = Math.max(tag.next, at + 1);
+    if (!tag.raw) continue;
+    const name = (attr(tag.raw, "property") || attr(tag.raw, "name")).toLowerCase();
+    if (name !== wanted) continue;
+    const content = attr(tag.raw, "content");
+    if (content) return decode(content);
+  }
+  return "";
+}
+
+function pageTitle(html: string) {
+  const lower = html.toLowerCase();
+  const at = lower.indexOf("<title");
+  if (at < 0) return "";
+  const tag = readTag(html, at);
+  if (!tag.raw) return "";
+  const close = lower.indexOf("</title", tag.next);
+  if (close < 0) return "";
+  return decode(html.slice(tag.next, Math.min(close, tag.next + 300)));
+}
+
+function jsonLdBlocks(html: string) {
+  const blocks: string[] = [];
+  const lower = html.toLowerCase();
+  let cursor = 0;
+  while (blocks.length < 8 && cursor < html.length) {
+    const at = lower.indexOf("<script", cursor);
+    if (at < 0) break;
+    const tag = readTag(html, at);
+    cursor = Math.max(tag.next, at + 1);
+    if (!tag.raw || attr(tag.raw, "type").toLowerCase() !== "application/ld+json") continue;
+    const close = lower.indexOf("</script", cursor);
+    if (close < 0) break;
+    if (close - cursor <= 200_000) blocks.push(html.slice(cursor, close));
+    cursor = close + 9;
+  }
+  return blocks;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -233,9 +301,9 @@ export function parseProductHtml(html: string, pageUrl: string): UnfurledProduct
   let jsonPrice = "";
   let jsonCurrency = "";
   let jsonBrand = "";
-  for (const match of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const block of jsonLdBlocks(html)) {
     try {
-      const product = productNode(JSON.parse(match[1] ?? ""));
+      const product = productNode(JSON.parse(block));
       if (!product) continue;
       jsonTitle = textOf(product.name);
       jsonImage = textOf(product.image);
@@ -249,8 +317,7 @@ export function parseProductHtml(html: string, pageUrl: string): UnfurledProduct
     }
   }
 
-  const titleTag = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] ?? "";
-  const title = cleanProductTitle(jsonTitle || meta(html, "og:title") || meta(html, "twitter:title") || decode(titleTag));
+  const title = cleanProductTitle(jsonTitle || meta(html, "og:title") || meta(html, "twitter:title") || pageTitle(html));
   const image = jsonImage || meta(html, "og:image") || meta(html, "twitter:image");
   const currency = (jsonCurrency || meta(html, "product:price:currency") || meta(html, "og:price:currency") || "").toUpperCase() || null;
   const amountRupees = rupeesFromPrice(jsonPrice || meta(html, "product:price:amount") || meta(html, "og:price:amount"), currency);

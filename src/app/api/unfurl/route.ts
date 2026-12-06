@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getViewer } from "@/lib/auth";
 import { blockedOrigin, error, fromError, json } from "@/lib/http";
-import { clientAddress, rateLimit } from "@/lib/rate-limit";
+import { rateLimit, rateLimitAddress } from "@/lib/rate-limit";
 import { unfurlProduct } from "@/lib/unfurl";
 
 const bodySchema = z.object({
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to add a product.", 401);
-  if (!(await rateLimit(`unfurl:${viewer.id}`, 30, 60 * 60 * 1000)) || !(await rateLimit(`unfurl-ip:${clientAddress(request)}`, 40, 60 * 60 * 1000))) {
+  if (!(await rateLimit(`unfurl:${viewer.id}`, 30, 60 * 60 * 1000)) || !(await rateLimitAddress(request, "unfurl-ip", 40, 60 * 60 * 1000))) {
     return error("Too many product links. Wait a little, or type the name and price.", 429);
   }
 

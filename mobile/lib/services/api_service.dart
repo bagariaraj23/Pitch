@@ -14,33 +14,32 @@ class TokenStore {
   Future<String?> readRefresh() => _read(_refresh);
 
   Future<void> save(String access, String refresh) async {
-    if (kIsWeb) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_access, access);
-      await prefs.setString(_refresh, refresh);
-      return;
-    }
     await _secure.write(key: _access, value: access);
     await _secure.write(key: _refresh, value: refresh);
+    if (!kIsWeb) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_access);
+    await prefs.remove(_refresh);
   }
 
   Future<void> clear() async {
-    if (kIsWeb) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_access);
-      await prefs.remove(_refresh);
-      return;
-    }
     await _secure.delete(key: _access);
     await _secure.delete(key: _refresh);
+    if (!kIsWeb) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_access);
+    await prefs.remove(_refresh);
   }
 
   Future<String?> _read(String key) async {
-    if (kIsWeb) {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(key);
-    }
-    return _secure.read(key: key);
+    final current = await _secure.read(key: key);
+    if (current != null || !kIsWeb) return current;
+    final prefs = await SharedPreferences.getInstance();
+    final legacy = prefs.getString(key);
+    if (legacy == null || legacy.isEmpty) return null;
+    await _secure.write(key: key, value: legacy);
+    await prefs.remove(key);
+    return legacy;
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_config.dart';
 import '../format.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
@@ -210,7 +211,7 @@ class _OccasionScreenState extends State<OccasionScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: Image.network(
-                  item['imageUrl'] as String,
+                  apiMediaUrl(AppConfig.apiBaseUrl, item['imageUrl'] as String),
                   width: 64,
                   height: 64,
                   fit: BoxFit.cover,

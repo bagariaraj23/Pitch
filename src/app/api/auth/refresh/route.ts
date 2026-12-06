@@ -3,16 +3,12 @@ import { z } from "zod";
 import { cookies } from "next/headers";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/auth";
 import { blockedOrigin, error, fromError, withSession } from "@/lib/http";
-import { clientAddress, rateLimit } from "@/lib/rate-limit";
+import { rateLimitAddress } from "@/lib/rate-limit";
 import { rotateSession } from "@/lib/rotate-session";
+import { safeNextPath } from "@/lib/security";
 import { ACCESS_MAX_AGE, REFRESH_MAX_AGE } from "@/lib/session-time";
 
 const bodySchema = z.object({ refreshToken: z.string().min(10).max(4000) }).partial();
-
-function safeNext(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\") || value.includes("\n")) return "/home";
-  return value;
-}
 
 function attachSession(response: NextResponse, accessToken: string, refreshToken: string) {
   const secure = process.env.NODE_ENV === "production";
@@ -28,7 +24,7 @@ function clearSessionCookies(response: NextResponse) {
 export async function POST(request: Request) {
   const blocked = blockedOrigin(request);
   if (blocked) return blocked;
-  if (!(await rateLimit(`refresh:${clientAddress(request)}`, 60, 15 * 60 * 1000))) {
+  if (!(await rateLimitAddress(request, "refresh", 60, 15 * 60 * 1000))) {
     return error("Too many refresh attempts.", 429);
   }
 
@@ -55,12 +51,12 @@ export async function POST(request: Request) {
 /** Browser navigations land here when the access cookie has expired and the refresh cookie is still good. */
 export async function GET(request: Request) {
   const site = request.headers.get("sec-fetch-site");
-  const next = safeNext(new URL(request.url).searchParams.get("next"));
+  const next = safeNextPath(new URL(request.url).searchParams.get("next"), request.url);
   const destination = new URL(next, request.url);
   if (site && site !== "same-origin" && site !== "same-site" && site !== "none") {
     return NextResponse.redirect(destination);
   }
-  if (!(await rateLimit(`refresh:${clientAddress(request)}`, 60, 15 * 60 * 1000))) {
+  if (!(await rateLimitAddress(request, "refresh", 60, 15 * 60 * 1000))) {
     return NextResponse.redirect(destination);
   }
   const jar = await cookies();

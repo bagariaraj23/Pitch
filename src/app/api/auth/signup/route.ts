@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { AuthService, sessionUserSelect, shortId, slugify, toPublicUser } from "@/lib/auth";
 import { blockedOrigin, error, fromError, withSession } from "@/lib/http";
 import { passwordSchema } from "@/lib/password-policy";
-import { clientAddress, rateLimit } from "@/lib/rate-limit";
+import { rateLimitAddress } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   displayName: z.string().trim().min(2, "Name must be at least 2 characters.").max(60, "That name is too long."),
@@ -14,7 +14,7 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   const blocked = blockedOrigin(request);
   if (blocked) return blocked;
-  if (!(await rateLimit(`signup:${clientAddress(request)}`, 5, 60 * 60 * 1000))) {
+  if (!(await rateLimitAddress(request, "signup", 5, 60 * 60 * 1000))) {
     return error("Too many new accounts from this network. Try again later.", 429);
   }
 
@@ -25,9 +25,8 @@ export async function POST(request: Request) {
 
   const email = parsed.data.email.toLowerCase();
   try {
-    const taken = await prisma.user.findUnique({ where: { email }, select: { googleSub: true, passwordHash: true } });
-    if (taken?.googleSub && !taken.passwordHash) return error("This email signs in with Google.", 409);
-    if (taken) return error("This email is already in use. Sign in with that account or use a different email.", 409);
+    const taken = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (taken) return error("Could not create an account with that email. Sign in if you already have one.", 409);
 
     let handle = slugify(parsed.data.displayName);
     for (let i = 0; i < 5; i += 1) {
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
     );
   } catch (err) {
     if (typeof err === "object" && err !== null && "code" in err && (err as { code: string }).code === "P2002") {
-      return error("This email is already in use. Sign in with that account or use a different email.", 409);
+      return error("Could not create an account with that email. Sign in if you already have one.", 409);
     }
     return fromError(err);
   }

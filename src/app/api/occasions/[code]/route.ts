@@ -1,10 +1,10 @@
 import { getViewer } from "@/lib/auth";
 import { error, json } from "@/lib/http";
 import { getOccasionView } from "@/lib/occasions";
-import { clientAddress, rateLimit } from "@/lib/rate-limit";
+import { rateLimitAddress } from "@/lib/rate-limit";
 
 export async function GET(request: Request, context: { params: Promise<{ code: string }> }) {
-  if (!(await rateLimit(`occasion:${clientAddress(request)}`, 60, 60 * 1000))) {
+  if (!(await rateLimitAddress(request, "occasion", 60, 60 * 1000))) {
     return error("Too many list lookups. Wait a moment.", 429);
   }
   const { code } = await context.params;

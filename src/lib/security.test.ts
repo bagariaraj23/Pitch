@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import { passwordError } from "./password-policy";
-import { assertBrowserOrigin, hashToken, parseChipRupees, safeEqual, safeHttpUrl } from "./security";
+import { assertBrowserOrigin, hashToken, parseChipRupees, safeEqual, safeHttpUrl, safeNextPath } from "./security";
 
 assert.equal(safeHttpUrl("javascript:alert(1)"), null);
 assert.equal(safeHttpUrl("data:text/html,hi"), null);
 assert.equal(safeHttpUrl("https://user:pass@shop.example/item"), null);
 assert.equal(safeHttpUrl("https://shop.example/item"), "https://shop.example/item");
 assert.equal(safeHttpUrl(""), null);
+
+const refresh = "https://uphaar.test/api/auth/refresh";
+assert.equal(safeNextPath("/home", refresh), "/home");
+assert.equal(safeNextPath("/welcome?x=1", refresh), "/welcome?x=1");
+assert.equal(safeNextPath("//evil.com", refresh), "/home");
+assert.equal(safeNextPath("/\t/evil.com", refresh), "/home");
+assert.equal(safeNextPath("/\r/evil.com", refresh), "/home");
+assert.equal(safeNextPath("/%09/evil.com", refresh), "/home");
+assert.equal(safeNextPath("/%0d/evil.com", refresh), "/home");
 
 assert.equal(parseChipRupees(10), 1000);
 assert.throws(() => parseChipRupees(9));

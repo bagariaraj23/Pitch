@@ -1,21 +1,63 @@
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { sniffImage, stripImageMetadata } from "@/lib/avatar";
-import { storeItemImage } from "@/lib/item-image";
+import { deliverStoredImage } from "@/lib/cloudinary";
+import { itemPhotoAccess, storeItemImage } from "@/lib/item-image";
 import { blockedOrigin, error, json } from "@/lib/http";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
+import { safeEqual } from "@/lib/security";
+import { profileVisibleTo } from "@/lib/visibility";
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+const MISSING = new Response(null, { status: 404 });
+
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const image = await prisma.itemImage.findUnique({ where: { itemId: id } });
-  if (!image?.bytes || !image.type) return new Response(null, { status: 404 });
-  return new Response(Buffer.from(image.bytes), {
-    headers: {
-      "content-type": image.type,
-      "cache-control": "public, max-age=300",
-      "x-content-type-options": "nosniff",
+  const viewer = await getViewer(request);
+  const item = await prisma.wishlistItem.findUnique({
+    where: { id },
+    select: {
+      status: true,
+      owner: { select: { id: true, listed: true } },
+      occasion: { select: { id: true, organizerId: true, honoreeId: true, code: true } },
+      image: { select: { bytes: true, type: true, publicId: true } },
     },
   });
+  const sniffed = item?.image?.bytes ? sniffImage(new Uint8Array(item.image.bytes)) : null;
+  const viewerId = viewer?.id ?? null;
+  const personal = Boolean(item && !item.occasion);
+  const profileVisible = Boolean(personal && item?.owner && (await profileVisibleTo(viewerId, item.owner)));
+  const member = Boolean(
+    item?.occasion &&
+      viewerId &&
+      (await prisma.occasionMember.findUnique({
+        where: { occasionId_userId: { occasionId: item.occasion.id, userId: viewerId } },
+        select: { userId: true },
+      })),
+  );
+  const onOccasion = Boolean(
+    viewerId &&
+      item?.occasion &&
+      (member || viewerId === item.occasion.organizerId || viewerId === item.occasion.honoreeId || viewerId === item.owner?.id),
+  );
+  const presented = new URL(request.url).searchParams.get("code");
+  const codeMatches = Boolean(item?.occasion && presented && presented.length <= 80 && safeEqual(presented, item.occasion.code));
+  const access = itemPhotoAccess({
+    status: item?.status ?? "REMOVED",
+    hasImage: Boolean(sniffed || item?.image?.publicId),
+    personal,
+    ownerListed: Boolean(item?.owner?.listed),
+    profileVisible,
+    onOccasion,
+    codeMatches,
+  });
+  if (!item?.image || access === "hidden") return MISSING;
+  const delivered = deliverStoredImage({
+    bytes: item.image.bytes ? new Uint8Array(item.image.bytes) : null,
+    type: item.image.type,
+    publicId: item.image.publicId,
+    shared: access === "public",
+  });
+  return delivered ?? MISSING;
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {

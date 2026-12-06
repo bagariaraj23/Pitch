@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { AuthService, sessionUserSelect, slugify, toPublicUser } from "@/lib/auth";
 import { blockedOrigin, error, fromError, withSession } from "@/lib/http";
-import { clientAddress, rateLimit } from "@/lib/rate-limit";
+import { clientAddress, rateLimit, rateLimitAddress } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   email: z.string().trim().min(1, "Enter your email or the name on your account.").max(180),
@@ -20,8 +20,11 @@ export async function POST(request: Request) {
   if (!parsed.success) return error(parsed.error.issues[0]?.message ?? "Enter your email and password.");
 
   const identifier = parsed.data.email;
-  const address = clientAddress(request);
-  if (!(await rateLimit(`login:${address}:${identifier.toLowerCase()}`, 8, 15 * 60 * 1000)) || !(await rateLimit(`login-ip:${address}`, 30, 15 * 60 * 1000))) {
+  const address = clientAddress(request) ?? "acct";
+  if (
+    !(await rateLimit(`login:${address}:${identifier.toLowerCase()}`, 8, 15 * 60 * 1000)) ||
+    !(await rateLimitAddress(request, "login-ip", 30, 15 * 60 * 1000))
+  ) {
     return error("Too many sign-in attempts. Wait a few minutes.", 429);
   }
 
@@ -38,14 +41,9 @@ export async function POST(request: Request) {
           select: sessionUserSelect,
         });
     const matches = await AuthService.comparePassword(parsed.data.password, user?.passwordHash || DUMMY_PASSWORD_HASH);
-    if (!user) {
-      return error(
-        looksLikeEmail ? "No account uses that email. Create one instead." : "No account uses that name. Create one instead.",
-        404,
-      );
+    if (!user || !user.passwordHash || !matches) {
+      return error("That sign-in did not match. Check the details, or continue with Google.", 401);
     }
-    if (!user.passwordHash) return error("This account signs in with Google.", 401);
-    if (!matches) return error("That password does not match this account.", 401);
 
     const accessToken = AuthService.generateAccessToken(user);
     const refreshToken = AuthService.generateRefreshToken(user);
