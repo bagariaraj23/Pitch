@@ -8,7 +8,6 @@ import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   idToken: z.string().min(20).max(4096),
-  ofAge: z.literal(true).optional(),
 });
 
 function displayNameFrom(name: string, email: string) {
@@ -67,10 +66,6 @@ export async function POST(request: Request) {
         return error("This email is already linked to a different Google account.", 409);
       }
       return error("An account already uses this email. Sign in with your password, then link Google from your page.", 409);
-    }
-
-    if (parsed.data.ofAge !== true) {
-      return error("Uphaar is for people who are 16 or older. Confirm that, then try Google again.");
     }
 
     const displayName = displayNameFrom(identity.name, identity.email);

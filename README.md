@@ -15,7 +15,7 @@ There are two clients on one API, in the same shape as a Next.js backend plus a 
 
 ## Google sign-in
 
-The website and the phone app ask Google for an ID token and send only that token to `POST /api/auth/google`. The server checks the signature, the expiry, the issuer, the audience, and that Google has verified the email. A new account still has to confirm they are 16 or older.
+The website and the phone app ask Google for an ID token and send only that token to `POST /api/auth/google`. The server checks the signature, the expiry, the issuer, the audience, and that Google has verified the email.
 
 Set `GOOGLE_CLIENT_ID` to the Web client id from Google Cloud. The same value is the phone app’s server client id (`--dart-define=GOOGLE_CLIENT_ID=...`). The Continue with Google button stays on sign-in and sign-up either way. With no client id, pressing it says Google is not set up. There is no client secret in this app.
 
@@ -38,7 +38,7 @@ The receiver is not an open button. The organizer sets their email, and Uphaar s
 
 A signed-in person has a page at `/u/their-handle` before anyone makes an occasion. It holds a photo, a short bio, likes, things to skip, sizes, what a good gift looks like, and a birthday month and day (no year). Things they would love to own sit on that page as a shelf. Those are not an occasion list. Friends see when one is taken, not who is bringing it.
 
-People (`/people`, signed in) lists people you already share a list with. A page appears for everyone else only when that person opts in. The direct link still opens the page, and someone making a list can still find them by name. New accounts are 16 or older. Uphaar stores a birthday as a month and a day, and does not send reminders.
+People (`/people`, signed in) lists people you already share a list with. A page appears for everyone else only when that person opts in. The direct link still opens the page, and someone making a list can still find them by name. Uphaar stores a birthday as a month and a day, and does not send reminders.
 
 FAQ, privacy, and terms are at `/faq`, `/privacy`, and `/terms`.
 
