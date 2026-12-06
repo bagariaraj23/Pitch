@@ -30,7 +30,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
       <div className="flex items-end gap-5">
         <Portrait name={user.displayName} src={user.avatarType ? `/api/users/${user.handle}/avatar` : ""} />
         <div>
-          <p className="kicker">{[user.city, birthday].filter(Boolean).join(" · ") || "Pitch"}</p>
+          <p className="kicker">{[user.city, birthday].filter(Boolean).join(" · ") || "Uphaar"}</p>
           <h1 className="mt-2 text-5xl md:text-6xl">{user.displayName}</h1>
         </div>
       </div>

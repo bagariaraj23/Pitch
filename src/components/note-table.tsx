@@ -6,7 +6,7 @@ const notes = [
   {
     kicker: "The link",
     title: "Paste the shop page",
-    line: "Pitch reads the name, the photo, and the price, then puts that product on the list.",
+    line: "When the shop sends a preview, the name, photo, and price fill in. When it doesn’t, you add the photo. The link still opens the product.",
     turn: "-7deg",
   },
   {
