@@ -15,20 +15,20 @@ Future<void> main() async {
   final api = ApiService(TokenStore());
   final auth = AuthProvider(api);
   await auth.boot();
-  runApp(PitchApp(api: api, auth: auth));
+  runApp(UphaarApp(api: api, auth: auth));
 }
 
-class PitchApp extends StatefulWidget {
-  const PitchApp({super.key, required this.api, required this.auth});
+class UphaarApp extends StatefulWidget {
+  const UphaarApp({super.key, required this.api, required this.auth});
 
   final ApiService api;
   final AuthProvider auth;
 
   @override
-  State<PitchApp> createState() => _PitchAppState();
+  State<UphaarApp> createState() => _UphaarAppState();
 }
 
-class _PitchAppState extends State<PitchApp> {
+class _UphaarAppState extends State<UphaarApp> {
   late final GoRouter _router = GoRouter(
     initialLocation: '/',
     refreshListenable: widget.auth,
@@ -62,7 +62,7 @@ class _PitchAppState extends State<PitchApp> {
         ChangeNotifierProvider.value(value: widget.auth),
       ],
       child: MaterialApp.router(
-        title: 'Pitch',
+        title: 'Uphaar',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: scheme,
