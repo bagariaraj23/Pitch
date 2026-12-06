@@ -1,21 +1,14 @@
-import { Redis } from "@upstash/redis";
+import { getRedis } from "@/lib/redis";
 
 type Entry = { value: string; exp: number };
 const memory = new Map<string, Entry>();
-
-function redisClient() {
-  const url = process.env.REDIS_REST_URL?.trim();
-  const token = process.env.REDIS_REST_TOKEN?.trim();
-  if (!url || !token) return null;
-  return new Redis({ url, token });
-}
 
 export async function cacheGet(key: string): Promise<string | null> {
   const hit = memory.get(key);
   if (hit && hit.exp > Date.now()) return hit.value;
   if (hit) memory.delete(key);
 
-  const redis = redisClient();
+  const redis = getRedis();
   if (!redis) return null;
   try {
     const value = await redis.get<string>(key);
@@ -31,7 +24,7 @@ export async function cacheGet(key: string): Promise<string | null> {
 
 export async function cacheSet(key: string, value: string, ttlSeconds = 20) {
   memory.set(key, { value, exp: Date.now() + ttlSeconds * 1000 });
-  const redis = redisClient();
+  const redis = getRedis();
   if (!redis) return;
   try {
     await redis.set(key, value, { ex: ttlSeconds });
@@ -42,7 +35,7 @@ export async function cacheSet(key: string, value: string, ttlSeconds = 20) {
 
 export async function cacheDel(key: string) {
   memory.delete(key);
-  const redis = redisClient();
+  const redis = getRedis();
   if (!redis) return;
   try {
     await redis.del(key);

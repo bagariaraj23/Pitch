@@ -1,17 +1,34 @@
-import { Redis } from "@upstash/redis";
+import { Ratelimit } from "@upstash/ratelimit";
+import { getRedis } from "@/lib/redis";
 
 const hits = new Map<string, number[]>();
+const limiters = new Map<string, Ratelimit>();
 
 const ADDRESS = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-f:]{2,64}$/i;
 
-let redisClient: Redis | null | undefined;
+function windowDuration(windowMs: number) {
+  if (windowMs % 3_600_000 === 0) return `${windowMs / 3_600_000} h` as const;
+  if (windowMs % 60_000 === 0) return `${windowMs / 60_000} m` as const;
+  if (windowMs % 1000 === 0) return `${windowMs / 1000} s` as const;
+  return `${windowMs} ms` as const;
+}
 
-function redis() {
-  if (redisClient !== undefined) return redisClient;
-  const url = process.env.REDIS_REST_URL?.trim();
-  const token = process.env.REDIS_REST_TOKEN?.trim();
-  redisClient = url && token ? new Redis({ url, token }) : null;
-  return redisClient;
+function limiterFor(limit: number, windowMs: number) {
+  const redis = getRedis();
+  if (!redis) return null;
+  const id = `${limit}:${windowMs}`;
+  let limiter = limiters.get(id);
+  if (!limiter) {
+    limiter = new Ratelimit({
+      redis,
+      limiter: Ratelimit.fixedWindow(limit, windowDuration(windowMs)),
+      prefix: "uphaar",
+      ephemeralCache: new Map(),
+      timeout: 1000,
+    });
+    limiters.set(id, limiter);
+  }
+  return limiter;
 }
 
 function memoryLimit(key: string, limit: number, windowMs: number) {
@@ -35,15 +52,11 @@ function memoryLimit(key: string, limit: number, windowMs: number) {
  * One instance still limits itself when Redis is unset.
  */
 export async function rateLimit(key: string, limit: number, windowMs: number) {
-  const remote = redis();
-  if (remote) {
+  const limiter = limiterFor(limit, windowMs);
+  if (limiter) {
     try {
-      const count = await remote.eval(
-        "local current = redis.call('INCR', KEYS[1]) if current == 1 or redis.call('PTTL', KEYS[1]) < 0 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end return current",
-        [`rl:${key}`],
-        [String(windowMs)],
-      );
-      return Number(count) <= limit;
+      const { success } = await limiter.limit(key);
+      return success;
     } catch {
       return memoryLimit(key, limit, windowMs);
     }

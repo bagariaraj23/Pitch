@@ -10,7 +10,7 @@ There are two clients on one API, in the same shape as a Next.js backend plus a 
 - **App** — Flutter for Android, iOS, and the web, using Provider, GoRouter, and Dio
 - **API** — Next.js route handlers, JWT access and refresh tokens
 - **Database** — PostgreSQL with Prisma
-- **Cache** — in-memory, and Upstash Redis when `REDIS_REST_URL` is set
+- **Cache** — in-memory, and the Upstash Redis database Uphaar when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set
 - **Payments** — Razorpay. A chip-in stays pending until Razorpay signs the payment. Nothing is marked paid without that.
 
 ## Google sign-in
