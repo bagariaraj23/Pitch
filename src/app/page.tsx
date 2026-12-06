@@ -17,7 +17,7 @@ export default async function HomePage() {
             className="mt-3 max-w-xl text-6xl leading-[0.92] md:text-7xl"
           />
           <p className="mt-5 max-w-md text-lg leading-7 text-muted-foreground">
-            Paste a product link. Pitch puts the name, the photo, and the price on a shared list. Someone claims it, and everyone else sees that it is taken.
+            Paste a product link. When the shop sends a preview, the name, the photo, and the price land on the list. When it doesn’t, you add the photo. Someone claims it, and everyone else sees that it is taken.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href={viewer ? "/occasions/new" : "/login?next=/occasions/new"} className="inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm text-primary-foreground">

@@ -31,17 +31,17 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       <p className="kicker">People</p>
       <h1 className="mt-2 text-5xl">What they actually want</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-        Pages, not lists. A like, a skip, and a few products from a shop. People you already give with come first.
-        <Link href={`/u/${viewer.handle}`} className="ml-1 underline underline-offset-4">Your page</Link> is what they see of you.
+        People you already share a list with. Someone else shows up only if they choose to.{" "}
+        <Link href={`/u/${viewer.handle}`} className="underline underline-offset-4">Your page</Link> is still the link you can send.
       </p>
       <PeopleSearch query={q} />
       {people.length === 0 && (
         <p className="mt-10 text-sm text-muted-foreground">
-          {q ? "No page matches that." : "Nobody has filled in a page yet. Yours can be the first."}
+          {q ? "No page matches that." : "Share a list with someone and they show up here. A page stays off this list until that person turns it on."}
         </p>
       )}
       <Group label="People you give with" people={friends} />
-      <Group label={friends.length ? "Also on Pitch" : "On Pitch"} people={others} />
+      <Group label={friends.length ? "Also on Uphaar" : "On Uphaar"} people={others} />
     </main>
   );
 }
@@ -62,10 +62,10 @@ function Group({
           const birthday = birthdayLabel(person.birthdayDay, person.birthdayMonth);
           return (
             <li key={person.handle} className="rounded-2xl border p-4">
-              <Link href={`/u/${person.handle}`} className="flex items-center gap-3">
+              <Link href={`/u/${person.handle}`} className="group flex items-center gap-3">
                 <Portrait name={person.displayName} src={person.hasAvatar ? `/api/users/${person.handle}/avatar` : ""} />
                 <span>
-                  <span className="block font-medium">{person.displayName}</span>
+                  <span className="block font-medium underline-offset-4 group-hover:underline">{person.displayName}</span>
                   <span className="text-sm text-muted-foreground">{[person.city, birthday].filter(Boolean).join(" · ")}</span>
                 </span>
               </Link>
