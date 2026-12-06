@@ -4,7 +4,7 @@ class AppConfig {
     defaultValue: 'http://127.0.0.1:3847',
   );
 
-  /// Web OAuth client id. Empty hides the Google button. Pass it with
-  /// --dart-define=GOOGLE_CLIENT_ID=... and never put a client secret here.
+  /// Web OAuth client id. The button stays visible when this is empty.
+  /// Pass it with --dart-define=GOOGLE_CLIENT_ID=... and never put a client secret here.
   static const googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 }
