@@ -23,7 +23,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in first.", 401);
-  if (!rateLimit(`item-image:${viewer.id}:${clientAddress(request)}`, 20, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`item-image:${viewer.id}:${clientAddress(request)}`, 20, 60 * 60 * 1000))) {
     return error("Too many pictures. Wait a little.", 429);
   }
 

@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to chip in.", 401);
-  if (!rateLimit(`chip:${viewer.id}:${clientAddress(request)}`, 20, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`chip:${viewer.id}:${clientAddress(request)}`, 20, 60 * 60 * 1000))) {
     return error("Too many chip-ins. Try again later.", 429);
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));

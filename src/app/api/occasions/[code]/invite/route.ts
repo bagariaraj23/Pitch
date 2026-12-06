@@ -8,7 +8,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in first.", 401);
-  if (!rateLimit(`invite:${viewer.id}:${clientAddress(request)}`, 8, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`invite:${viewer.id}:${clientAddress(request)}`, 8, 60 * 60 * 1000))) {
     return error("Too many new links. Wait a little.", 429);
   }
   const { code } = await context.params;
