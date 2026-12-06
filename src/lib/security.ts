@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { AuthorizationError, ValidationError } from "@/lib/errors";
+import { allowedCorsOrigin } from "@/lib/http-policy";
 
 const CHIP_MIN_RUPEES = 10;
 const CHIP_MAX_RUPEES = 500_000;
@@ -76,7 +77,6 @@ export function parseChipRupees(amount: number) {
 
 export function assertBrowserOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   if (!origin) {
     const bearer = request.headers.get("authorization")?.toLowerCase().startsWith("bearer ") ?? false;
     const cookie = request.headers.get("cookie") ?? "";
@@ -84,12 +84,13 @@ export function assertBrowserOrigin(request: Request) {
     if (!bearer && sessionCookie) throw new AuthorizationError("Cross-site request blocked.");
     return;
   }
-  if (!host) throw new AuthorizationError("Cross-site request blocked.");
-  let url: URL;
+  let requestHost = "";
   try {
-    url = new URL(origin);
+    requestHost = new URL(request.url).host;
   } catch {
+    requestHost = "";
+  }
+  if (!allowedCorsOrigin(origin, [request.headers.get("host"), requestHost])) {
     throw new AuthorizationError("Cross-site request blocked.");
   }
-  if (url.host !== host) throw new AuthorizationError("Cross-site request blocked.");
 }

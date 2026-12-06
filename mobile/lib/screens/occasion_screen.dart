@@ -82,8 +82,10 @@ class _OccasionScreenState extends State<OccasionScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(occasion['honoreeName'] as String)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
           Text(occasion['title'] as String, style: Theme.of(context).textTheme.headlineLarge),
           const SizedBox(height: 8),
@@ -187,6 +189,7 @@ class _OccasionScreenState extends State<OccasionScreen> {
           ],
           if (_error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error)),
         ],
+        ),
       ),
     );
   }

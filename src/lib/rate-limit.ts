@@ -64,14 +64,6 @@ export async function rateLimit(key: string, limit: number, windowMs: number) {
   return memoryLimit(key, limit, windowMs);
 }
 
-const TRUSTED_ADDRESS_HEADERS = [
-  "x-vercel-forwarded-for",
-  "cf-connecting-ip",
-  "fly-client-ip",
-  "true-client-ip",
-  "x-real-ip",
-];
-
 function addresses(header: string | null) {
   if (!header) return [];
   return header
@@ -81,15 +73,11 @@ function addresses(header: string | null) {
 }
 
 /**
- * The visitor, when a platform header or a proxy-appended forwarding list names them.
- * Missing that information returns null. Callers then skip the address bucket
+ * The address appended by the reverse proxy. Headers a visitor can set, such as
+ * X-Real-IP, are ignored. With no forwarding list, callers skip the address bucket
  * instead of counting every visitor as one person.
  */
 export function clientAddress(request: Request) {
-  for (const name of TRUSTED_ADDRESS_HEADERS) {
-    const ip = addresses(request.headers.get(name))[0];
-    if (ip) return ip;
-  }
   const forwarded = addresses(request.headers.get("x-forwarded-for"));
   return forwarded.at(-1) ?? null;
 }

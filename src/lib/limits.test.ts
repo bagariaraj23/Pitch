@@ -11,13 +11,20 @@ assert.equal(clientAddress(spoofed), "5.6.7.8");
 const unnamed = new Request("https://uphaar.test/api/auth/login");
 assert.equal(clientAddress(unnamed), null);
 
-const vercel = new Request("https://uphaar.test/api/auth/login", {
+const supplied = new Request("https://uphaar.test/api/auth/login", {
   headers: {
-    "x-forwarded-for": "1.2.3.4",
-    "x-vercel-forwarded-for": "203.0.113.9, 10.0.0.1",
+    "x-forwarded-for": "203.0.113.9",
+    "x-vercel-forwarded-for": "198.51.100.4",
+    "cf-connecting-ip": "198.51.100.8",
+    "x-real-ip": "198.51.100.14",
   },
 });
-assert.equal(clientAddress(vercel), "203.0.113.9");
+assert.equal(clientAddress(supplied), "203.0.113.9");
+
+const onlySupplied = new Request("https://uphaar.test/api/auth/login", {
+  headers: { "x-real-ip": "198.51.100.14", "cf-connecting-ip": "198.51.100.8" },
+});
+assert.equal(clientAddress(onlySupplied), null);
 
 const code = publicCode("Priya farewell");
 assert.match(code, /^priya-farewell-[A-Za-z0-9_-]{12}$/);

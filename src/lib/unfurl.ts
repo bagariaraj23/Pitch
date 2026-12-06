@@ -36,22 +36,62 @@ function expandIpv6(input: string): number[] | null {
   return [...left, ...Array<number>(missing).fill(0), ...right];
 }
 
+function dottedQuad(value: string) {
+  const parts = value.split(".").map((part) => Number(part));
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
+  return parts as [number, number, number, number];
+}
+
+function ipv4Text(hi: number, lo: number) {
+  return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+}
+
+/** Eight groups, including a trailing dotted IPv4 written inside the IPv6 text. */
+function ipv6Groups(ip: string): number[] | null {
+  const bare = ip.replace(/^\[|\]$/g, "").toLowerCase();
+  const dotted = bare.match(/^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (!dotted) return expandIpv6(bare);
+  const quad = dottedQuad(dotted[2] ?? "");
+  if (!quad) return null;
+  const pair = `${((quad[0] << 8) | quad[1]).toString(16)}:${((quad[2] << 8) | quad[3]).toString(16)}`;
+  return expandIpv6(`${dotted[1]}${pair}`);
+}
+
 /** IPv4 carried inside an IPv6 address, including the hex form ::ffff:7f00:1. */
 export function ipv4FromMapped(ip: string): string | null {
-  const bare = ip.replace(/^\[|\]$/g, "").toLowerCase();
-  const dotted = bare.match(/^(?:(?:0:){5}ffff|::ffff):(\d{1,3}(?:\.\d{1,3}){3})$/);
-  if (dotted) {
-    const parts = dotted[1].split(".").map((part) => Number(part));
-    if (parts.length === 4 && parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)) return parts.join(".");
-    return null;
-  }
-  const groups = expandIpv6(bare);
+  const groups = ipv6Groups(ip);
   if (!groups) return null;
   const mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
   if (!mapped) return null;
-  const hi = groups[6] ?? 0;
-  const lo = groups[7] ?? 0;
-  return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  return ipv4Text(groups[6] ?? 0, groups[7] ?? 0);
+}
+
+function isPrivateIpv4(parts: [number, number, number, number]) {
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+/**
+ * NAT64, 6to4, and Teredo are refused outright. IPv4-compatible and IPv4-translated
+ * addresses are refused when the IPv4 address they carry is not public.
+ */
+function isTransitionAddress(groups: number[]) {
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+  const nat64 = g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0;
+  const nat64Local = g0 === 0x64 && g1 === 0xff9b && g2 === 1;
+  const sixToFour = g0 === 0x2002;
+  const teredo = g0 === 0x2001 && g1 === 0;
+  const compatible = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0 && (g6 !== 0 || g7 > 1);
+  const translated = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0;
+  if (nat64 || nat64Local || sixToFour || teredo) return true;
+  if (compatible || translated) return isPrivateIpv4(dottedQuad(ipv4Text(g6 ?? 0, g7 ?? 0)) ?? [0, 0, 0, 0]);
+  return false;
 }
 
 /** A dotted address, a mapped IPv6 address, or a single integer some browsers treat as IPv4. */
@@ -66,26 +106,23 @@ export function addressFromHost(host: string): string | null {
   return [24, 16, 8, 0].map((shift) => (value >>> shift) & 255).join(".");
 }
 
-export function isPrivateAddress(ip: string) {
+export function isPrivateAddress(ip: string): boolean {
   const bare = ip.replace(/^\[|\]$/g, "").toLowerCase();
-  const embedded = ipv4FromMapped(bare);
-  const mapped = embedded ?? bare;
-  if (mapped.includes(":")) {
-    const value = mapped.toLowerCase();
-    if (value === "::1" || value === "::") return true;
-    if (value.startsWith("fc") || value.startsWith("fd") || value.startsWith("fe80")) return true;
-    return false;
+  if (bare.includes(":")) {
+    const groups = ipv6Groups(bare);
+    if (!groups) return true;
+    const g0 = groups[0] ?? 0;
+    const g7 = groups[7] ?? 0;
+    if (groups.every((group) => group === 0) || (groups.slice(0, 7).every((group) => group === 0) && g7 === 1)) return true;
+    if ((g0 & 0xfe00) === 0xfc00 || (g0 & 0xffc0) === 0xfe80 || (g0 & 0xff00) === 0xff00) return true;
+    if (isTransitionAddress(groups)) return true;
+    const mapped = ipv4FromMapped(bare);
+    const quad = mapped ? dottedQuad(mapped) : null;
+    return quad ? isPrivateIpv4(quad) : false;
   }
-  const parts = mapped.split(".").map((part) => Number(part));
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
-  const [a, b] = parts;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  if (a >= 224) return true;
-  return false;
+  const quad = dottedQuad(bare);
+  if (!quad) return true;
+  return isPrivateIpv4(quad);
 }
 
 export async function assertPublicUrl(raw: string) {
