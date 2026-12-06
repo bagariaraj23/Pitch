@@ -54,7 +54,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pitch'),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Uphaar', style: TextStyle(fontSize: 20, height: 1.1)),
+            Text('Gifting, sorted', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400)),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => auth.signedIn ? context.push('/me') : context.push('/login'),
@@ -69,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  Text(auth.signedIn ? 'Yours' : 'Pitch', style: Theme.of(context).textTheme.headlineMedium),
+                  Text(auth.signedIn ? 'Yours' : 'Uphaar', style: Theme.of(context).textTheme.headlineMedium),
                   if (_error.isNotEmpty) Text(_error),
                   if (_rows.isEmpty)
                     const Padding(

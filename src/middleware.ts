@@ -5,8 +5,12 @@ import { allowedCorsOrigin, securityHeaders } from "@/lib/http-policy";
 export function middleware(request: NextRequest) {
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const isApi = request.nextUrl.pathname.startsWith("/api");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-uphaar-path", request.nextUrl.pathname);
   const response =
-    isApi && request.method === "OPTIONS" ? new NextResponse(null, { status: 204 }) : NextResponse.next();
+    isApi && request.method === "OPTIONS"
+      ? new NextResponse(null, { status: 204 })
+      : NextResponse.next({ request: { headers: requestHeaders } });
 
   for (const [key, value] of Object.entries(securityHeaders(host))) {
     response.headers.set(key, value);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AuthService, publicUserSelect, slugify, toPublicUser } from "@/lib/auth";
+import { AuthService, sessionUserSelect, slugify, toPublicUser } from "@/lib/auth";
 import { blockedOrigin, error, fromError, withSession } from "@/lib/http";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
@@ -32,18 +32,19 @@ export async function POST(request: Request) {
 
   try {
     const user = looksLikeEmail
-      ? await prisma.user.findUnique({ where: { email: identifier.toLowerCase() }, select: { ...publicUserSelect, passwordHash: true } })
+      ? await prisma.user.findUnique({ where: { email: identifier.toLowerCase() }, select: sessionUserSelect })
       : await prisma.user.findFirst({
           where: { OR: [{ handle: identifier.toLowerCase() }, { handle: slugify(identifier) }] },
-          select: { ...publicUserSelect, passwordHash: true },
+          select: sessionUserSelect,
         });
-    const matches = await AuthService.comparePassword(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+    const matches = await AuthService.comparePassword(parsed.data.password, user?.passwordHash || DUMMY_PASSWORD_HASH);
     if (!user) {
       return error(
         looksLikeEmail ? "No account uses that email. Create one instead." : "No account uses that name. Create one instead.",
         404,
       );
     }
+    if (!user.passwordHash) return error("This account signs in with Google.", 401);
     if (!matches) return error("That password does not match this account.", 401);
 
     const accessToken = AuthService.generateAccessToken(user);

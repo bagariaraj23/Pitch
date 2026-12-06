@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Figtree, Fraunces } from "next/font/google";
 import "./globals.css";
+import { AccountGate } from "@/components/account-gate";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { ToastProvider, Toaster } from "@/components/ui/toast";
 
 const sans = Figtree({
   subsets: ["latin"],
@@ -15,17 +18,21 @@ const display = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Pitch — gifts people actually want",
+  title: "Uphaar — Gifting, sorted",
   description:
-    "Share one link for a farewell, birthday, or trip fund. They list what they want. You select a gift or chip in, without doubling up.",
+    "Gifting, sorted. Share one link for a farewell, birthday, or trip fund. They list what they want. You select a gift or chip in, without doubling up.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
       <body className={`${sans.variable} ${display.variable} antialiased`}>
-        <SiteHeader />
-        {children}
+        <ToastProvider>
+          <SiteHeader />
+          <AccountGate>{children}</AccountGate>
+          <SiteFooter />
+          <Toaster />
+        </ToastProvider>
       </body>
     </html>
   );

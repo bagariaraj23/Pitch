@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,7 +67,9 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
       await api(signingUp ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
         body: JSON.stringify(
-          signingUp ? { displayName: displayName.trim(), email: identifier, password } : { email: identifier, password },
+          signingUp
+            ? { displayName: displayName.trim(), email: identifier, password }
+            : { email: identifier, password },
         ),
       });
       router.push(next);
@@ -88,6 +91,12 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
               ? "The same account works on the website and the phone."
               : "Use the email you signed up with, or the name on the account."}
           </p>
+        </div>
+        <GoogleSignIn next={next} onError={setError} />
+        <div className="flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-muted-foreground">
+          <span className="h-px flex-1 bg-foreground/10" />
+          or use email
+          <span className="h-px flex-1 bg-foreground/10" />
         </div>
         {signingUp && (
           <div className="space-y-1.5">

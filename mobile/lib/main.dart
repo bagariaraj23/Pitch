@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/auth_provider.dart';
+import 'screens/complete_account_screen.dart';
 import 'screens/create_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -15,26 +16,36 @@ Future<void> main() async {
   final api = ApiService(TokenStore());
   final auth = AuthProvider(api);
   await auth.boot();
-  runApp(PitchApp(api: api, auth: auth));
+  runApp(UphaarApp(api: api, auth: auth));
 }
 
-class PitchApp extends StatefulWidget {
-  const PitchApp({super.key, required this.api, required this.auth});
+class UphaarApp extends StatefulWidget {
+  const UphaarApp({super.key, required this.api, required this.auth});
 
   final ApiService api;
   final AuthProvider auth;
 
   @override
-  State<PitchApp> createState() => _PitchAppState();
+  State<UphaarApp> createState() => _UphaarAppState();
 }
 
-class _PitchAppState extends State<PitchApp> {
+class _UphaarAppState extends State<UphaarApp> {
   late final GoRouter _router = GoRouter(
     initialLocation: '/',
     refreshListenable: widget.auth,
+    redirect: (context, state) {
+      final auth = widget.auth;
+      if (!auth.ready || !auth.signedIn) return null;
+      final finishing = auth.user?['accountReady'] == false;
+      final loc = state.matchedLocation;
+      if (finishing && loc != '/welcome') return '/welcome';
+      if (!finishing && loc == '/welcome') return '/';
+      return null;
+    },
     routes: [
       GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/welcome', builder: (_, _) => const CompleteAccountScreen()),
       GoRoute(path: '/new', builder: (_, _) => const CreateScreen()),
       GoRoute(path: '/me', builder: (_, _) => const ProfileScreen()),
       GoRoute(
@@ -62,7 +73,7 @@ class _PitchAppState extends State<PitchApp> {
         ChangeNotifierProvider.value(value: widget.auth),
       ],
       child: MaterialApp.router(
-        title: 'Pitch',
+        title: 'Uphaar — Gifting, sorted',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: scheme,

@@ -24,7 +24,6 @@ export async function peopleFor(viewerId: string, query: string) {
   const users = await prisma.user.findMany({
     where: {
       AND: [
-        { listed: true },
         { id: { not: viewerId } },
         text
           ? {
@@ -38,7 +37,12 @@ export async function peopleFor(viewerId: string, query: string) {
               ],
             }
           : {},
-        { OR: [...(friendIds.length ? [{ id: { in: friendIds } }] : []), ...filled] },
+        {
+          OR: [
+            ...(friendIds.length ? [{ id: { in: friendIds } }] : []),
+            { listed: true, OR: filled },
+          ],
+        },
       ],
     },
     select: {

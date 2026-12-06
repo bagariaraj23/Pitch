@@ -1,6 +1,8 @@
-# Pitch
+# Uphaar
 
-A shared list for a gift. Paste a shop link and the product — name, photo, and price — shows up for everyone with the link. Someone claims it, and the list marks it taken so it is not bought twice.
+Gifting, sorted.
+
+A shared list for a gift. Paste a shop link. When the shop sends a preview, the name, photo, and price show up for everyone with the link. When it doesn’t, the name still comes from the link and you add a photo. Someone claims it, and the list marks it taken so it is not bought twice. A claim reserves the gift. The purchase happens on the shop.
 
 There are two clients on one API, in the same shape as a Next.js backend plus a Flutter app:
 
@@ -11,6 +13,18 @@ There are two clients on one API, in the same shape as a Next.js backend plus a 
 - **Cache** — in-memory, and Upstash Redis when `REDIS_REST_URL` is set
 - **Payments** — Razorpay. A chip-in stays pending until Razorpay signs the payment. Nothing is marked paid without that.
 
+## Google sign-in
+
+The website and the phone app ask Google for an ID token and send only that token to `POST /api/auth/google`. The server checks the signature, the expiry, the issuer, the audience, and that Google has verified the email.
+
+Set `GOOGLE_CLIENT_ID` to the Web client id from Google Cloud. The same value is the phone app’s server client id (`--dart-define=GOOGLE_CLIENT_ID=...`). The Continue with Google button stays on sign-in and sign-up either way. With no client id, pressing it says Google is not set up.
+
+There are two web clients. Local development uses the client whose JavaScript origins include localhost. Production uses only `317461623090-inid4u6qndbk8tlb164e65ndb49pvbrs.apps.googleusercontent.com`. The JSON Google lets you download contains a client secret. Those files are gitignored, including `api_service_uphaar_client_secret_317461623090-inid4u6qndbk8tlb164e65ndb49pvbrs.apps.googleusercontent.com.json`. This app never reads that secret.
+
+A new Google account stops on a short page to choose a name, a page address, and a password. Until that is done, the rest of the app sends them back there. An email that already has a password is not joined to Google on its own. Sign in with the password, then link Google from your page. The Google email has to be the account email. Google can be removed from that page once a password is set.
+
+For Android, add an Android OAuth client for `app.uphaar.uphaar` and the app’s signing certificate. For iOS, add an iOS client for the bundle id. The ID token’s audience should still be the web client id.
+
 ## Privacy
 
 Chip-ins are never shown to other gifters.
@@ -18,19 +32,21 @@ Chip-ins are never shown to other gifters.
 - **Visible to the receiver** (the default): the receiver sees who paid and how much. The organizer and the other gifters only see the pot total.
 - **Anonymous pot**: anyone with the link can pay any amount. The receiver and the organizer cannot see who paid or how much. That choice is written on the occasion and again inside the chip-in sheet, for both gifters and the organizer.
 
-A selected gift shows as **Selected** to everyone. Only the receiver sees the name of the person who selected it. The person who selected it sees “You selected this.”
+A claimed gift shows as taken. The organizer of someone else’s list sees who claimed it. The receiver does not. A secret swap or a kitty hides the name from everyone. On a list you made for yourself, you do not see who claimed. The person who claimed it sees that they did.
 
-The receiver is not an open button. The organizer sets their email, and Pitch shows a one-time private link. Only that email or that link can claim the page, and the organizer cannot claim it themselves. After they join, signing in on the public page is enough. The organizer can make a new private link until then. The organizer sees who is bringing each gift. The receiver sees that a gift is taken, not who. On a named pot, only the receiver sees who paid.
+The receiver is not an open button. The organizer sets their email, and Uphaar shows a one-time private link. Only that email or that link can claim the page, and the organizer cannot claim it themselves. After they join, signing in on the public page is enough. The organizer can make a new private link until then. The organizer sees who is bringing each gift. The receiver sees that a gift is taken, not who. On a named pot, only the receiver sees who paid.
 
 ## A page before a list
 
 A signed-in person has a page at `/u/their-handle` before anyone makes an occasion. It holds a photo, a short bio, likes, things to skip, sizes, what a good gift looks like, and a birthday month and day (no year). Things they would love to own sit on that page as a shelf. Those are not an occasion list. Friends see when one is taken, not who is bringing it.
 
-People (`/people`, signed in) lists friends from lists you already share, then other pages that have been filled in. A person can untick “Show my page on People”. The direct link still opens the page, and someone making a list can still find them by name.
+People (`/people`, signed in) lists people you already share a list with. A page appears for everyone else only when that person opts in. The direct link still opens the page, and someone making a list can still find them by name. Uphaar stores a birthday as a month and a day, and does not send reminders.
 
-Pasting a product link fills the name, photo, and price when that shop sends a normal page preview. Pitch then downloads the photo, checks that it is a JPEG, PNG, or WebP, strips location data, and keeps its own copy so the thumbnail still shows later. The same paste works on a person’s shelf and when adding a product to a list.
+FAQ, privacy, and terms are at `/faq`, `/privacy`, and `/terms`.
 
-Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other large shops usually answer a server with a bot check. The shareable link has the product name in the address and no picture. A browser on this machine hits the same wall. In that case Pitch keeps the name and the link, and you add a photo of your own (under 1.2 MB). Profile photos work the same way: the file is checked, location data is removed, and Pitch serves it. There is no Cloudinary account in this app. Cloudinary in a travel app signs an upload the phone sends itself; it does not fetch a shop’s product image.
+Pasting a product link fills the name, photo, and price when that shop sends a normal page preview. Uphaar then downloads the photo, checks that it is a JPEG, PNG, or WebP, strips location data, and keeps its own copy so the thumbnail still shows later. The same paste works on a person’s shelf and when adding a product to a list.
+
+Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other large shops usually answer a server with a bot check. The shareable link has the product name in the address and no picture. A browser on this machine hits the same wall. In that case Uphaar keeps the name and the link, and you add a photo of your own (under 1.2 MB). Profile photos work the same way: the file is checked, location data is removed, and Uphaar serves it. There is no Cloudinary account in this app. Cloudinary in a travel app signs an upload the phone sends itself; it does not fetch a shop’s product image.
 
 ## Run the website
 
@@ -46,7 +62,7 @@ npm run dev
 
 The site listens on port **3847**.
 
-Without Docker, create a database named `pitch` and put its URL in `DATABASE_URL`.
+Without Docker, create a database named `uphaar` and put its URL in `DATABASE_URL`.
 
 ## Run the app
 

@@ -6,27 +6,28 @@ export async function SiteHeader() {
   const viewer = await getViewer();
 
   return (
-    <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
-      <Link href="/" className="display text-2xl tracking-tight">
-        Pitch
+    <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-5">
+      <Link href="/" className="inline-flex max-w-full flex-wrap items-baseline gap-x-2.5">
+        <span className="display text-2xl tracking-tight">Uphaar</span>
+        <span className="text-sm text-muted-foreground">Gifting, sorted</span>
       </Link>
-      <nav className="flex items-center gap-4 text-sm">
-        <Link href="/home" className="text-muted-foreground hover:text-foreground">
+      <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <Link href="/home" className="py-1 text-muted-foreground hover:text-foreground">
           Yours
         </Link>
-        <Link href="/people" className="text-muted-foreground hover:text-foreground">
+        <Link href="/people" className="py-1 text-muted-foreground hover:text-foreground">
           People
         </Link>
-        <Link href="/occasions/new" className="text-muted-foreground hover:text-foreground">
+        <Link href="/occasions/new" className="py-1 text-muted-foreground hover:text-foreground">
           New
         </Link>
         {viewer ? (
-          <Link href="/me" className="inline-flex items-center gap-2 hover:text-foreground">
+          <Link href="/me" className="inline-flex items-center gap-2 py-1 hover:text-foreground">
             {viewer.hasAvatar && <Portrait small name={viewer.displayName} src={`/api/users/${viewer.handle}/avatar`} />}
             {viewer.displayName.split(" ")[0]}
           </Link>
         ) : (
-          <Link href="/login" className="hover:text-foreground">
+          <Link href="/login" className="py-1 hover:text-foreground">
             Sign in
           </Link>
         )}

@@ -63,7 +63,15 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final auth = context.read<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Pitch')),
+      appBar: AppBar(
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Uphaar', style: TextStyle(fontSize: 20, height: 1.1)),
+            Text('Gifting, sorted', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400)),
+          ],
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -73,6 +81,31 @@ class _LoginScreenState extends State<LoginScreen> {
               ? 'Same account as the website. Use 8 or more characters, with upper and lower case and a number.'
               : 'Use your email, or the name on the account. A missing account is not a wrong password.'),
           const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() {
+                      _busy = true;
+                      _error = '';
+                    });
+                    try {
+                      final joined = await auth.signInWithGoogle();
+                      if (!joined || !mounted) return;
+                      final ready = context.read<AuthProvider>().user?['accountReady'] != false;
+                      context.go(ready ? '/' : '/welcome');
+                    } catch (error) {
+                      if (mounted) setState(() => _error = context.read<ApiService>().messageOf(error));
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  },
+            icon: const Icon(Icons.account_circle_outlined),
+            label: const Text('Continue with Google'),
+          ),
+          const SizedBox(height: 12),
+          const Center(child: Text('or use email')),
+          const SizedBox(height: 8),
           if (_signup)
             TextField(
               controller: _name,

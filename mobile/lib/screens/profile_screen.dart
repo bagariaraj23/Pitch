@@ -54,6 +54,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Text('@${user['handle']}', style: Theme.of(context).textTheme.bodySmall),
+          Text(user['email'] as String? ?? ''),
+          Text(user['hasPassword'] == true ? 'A password is set for this email.' : 'No password yet.'),
+          if (user['googleLinked'] == true)
+            OutlinedButton(
+              onPressed: user['hasPassword'] == true
+                  ? () async {
+                      await auth.unlinkGoogle();
+                      setState(() => _message = 'Google was removed.');
+                    }
+                  : null,
+              child: Text(user['hasPassword'] == true ? 'Remove Google' : 'Google is linked'),
+            )
+          else
+            OutlinedButton(
+              onPressed: () async {
+                try {
+                  await auth.linkGoogle();
+                  setState(() => _message = 'Google is linked.');
+                } catch (error) {
+                  setState(() => _message = context.read<ApiService>().messageOf(error));
+                }
+              },
+              child: const Text('Link Google'),
+            ),
           const Text('This page is you. It is not a list.'),
           TextField(controller: _bio, decoration: const InputDecoration(labelText: 'A little about you'), maxLines: 2),
           TextField(controller: _city, decoration: const InputDecoration(labelText: 'City')),

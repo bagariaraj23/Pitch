@@ -10,7 +10,9 @@ datasource db {
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
-  passwordHash String   @map("password_hash")
+  passwordHash String?  @map("password_hash")
+  googleSub    String?  @unique @map("google_sub")
+  accountReady Boolean  @default(true) @map("account_ready")
   handle       String   @unique
   displayName  String   @map("display_name")
   bio           String   @default("")
@@ -23,7 +25,7 @@ model User {
   birthdayMonth Int?     @map("birthday_month")
   avatarBytes   Bytes?   @map("avatar_bytes")
   avatarType    String   @default("") @map("avatar_type")
-  listed        Boolean  @default(true)
+  listed        Boolean  @default(false)
   createdAt     DateTime @default(now()) @map("created_at")
 
   refreshTokens JWTRefreshToken[]

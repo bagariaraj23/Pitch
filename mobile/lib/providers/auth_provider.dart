@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/api_service.dart';
+import '../services/google_sign_in_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider(this.api);
@@ -41,6 +42,52 @@ class AuthProvider extends ChangeNotifier {
       'password': password,
     });
     await _keep(data);
+  }
+
+  /// Returns false when the person closes the Google account picker.
+  Future<bool> signInWithGoogle() async {
+    final result = await GoogleSignInService().signInWithAccountPicker();
+    if (result is GoogleSignInNativeCancelled) return false;
+    if (result is! GoogleSignInNativeSuccess) {
+      final message = result is GoogleSignInNativeFailure ? result.message : 'Google sign-in failed.';
+      throw Exception(message);
+    }
+    final data = await api.postJson('/api/auth/google', {
+      'idToken': result.idToken,
+    });
+    await _keep(data);
+    return true;
+  }
+
+  Future<void> completeAccount({
+    required String displayName,
+    required String handle,
+    required String password,
+  }) async {
+    final data = await api.postJson('/api/auth/complete-account', {
+      'displayName': displayName,
+      'handle': handle,
+      'password': password,
+    });
+    await _keep(data);
+  }
+
+  Future<void> linkGoogle() async {
+    final result = await GoogleSignInService().signInWithAccountPicker();
+    if (result is GoogleSignInNativeCancelled) return;
+    if (result is! GoogleSignInNativeSuccess) {
+      final message = result is GoogleSignInNativeFailure ? result.message : 'Google sign-in failed.';
+      throw Exception(message);
+    }
+    await api.postJson('/api/auth/link-google', {'idToken': result.idToken});
+    user = {...?user, 'googleLinked': true};
+    notifyListeners();
+  }
+
+  Future<void> unlinkGoogle() async {
+    await api.postJson('/api/auth/unlink-google', {});
+    user = {...?user, 'googleLinked': false};
+    notifyListeners();
   }
 
   Future<void> logout() async {

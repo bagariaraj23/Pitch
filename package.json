@@ -1,5 +1,5 @@
 {
-  "name": "pitch",
+  "name": "uphaar",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -24,6 +24,7 @@
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "google-auth-library": "^9.15.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^1.88.0",
     "nanoid": "^6.0.2",

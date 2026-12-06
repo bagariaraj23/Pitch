@@ -2,13 +2,13 @@ services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: pitch
-      POSTGRES_PASSWORD: pitch
-      POSTGRES_DB: pitch
+      POSTGRES_USER: uphaar
+      POSTGRES_PASSWORD: uphaar
+      POSTGRES_DB: uphaar
     ports:
       - "5432:5432"
     volumes:
-      - pitch_pg:/var/lib/postgresql/data
+      - uphaar_pg:/var/lib/postgresql/data
 
 volumes:
-  pitch_pg:
+  uphaar_pg:

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ACCESS_COOKIE, REFRESH_COOKIE, toPublicUser, type PublicUser } from "@/lib/auth";
+import { clientErrorText } from "@/lib/client-error";
 import { AppError } from "@/lib/errors";
 import { assertBrowserOrigin } from "@/lib/security";
 
@@ -48,7 +49,9 @@ export function fromError(err: unknown) {
   if (err instanceof Error && err.message === "Sign-in is not configured.") {
     return error("Sign-in is not configured.", 503);
   }
-  return error("Something went wrong.", 500);
+  console.error(err);
+  if (process.env.NODE_ENV === "production") return error("Something went wrong.", 500);
+  return error(clientErrorText(err), 500);
 }
 
 export function withSession(body: unknown, accessToken: string, refreshToken: string, status = 200) {
