@@ -13,6 +13,7 @@ export default function PrivacyPage() {
     >
       <ProseSection title="Your account">
         <p>An account holds your name, email, a password that is stored as a hash, and a handle that becomes your page address. You need to be 16 or older. Uphaar does not ask for a birth year.</p>
+        <p>Signing in with Google gives Uphaar the email Google has verified and the name on that account. Uphaar checks Google’s signed token. It does not see the Google password, and it does not keep a Google access token. An email that already has a password is not taken over by Google until you sign in and link it yourself.</p>
       </ProseSection>
       <ProseSection title="Your page">
         <p>You can add a photo, a short note, likes, things to skip, sizes, a city, and what a good gift looks like. Products you put on the shelf stay on that page. They are not a list until someone makes one.</p>
