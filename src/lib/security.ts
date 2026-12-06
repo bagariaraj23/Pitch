@@ -58,8 +58,14 @@ export function parseChipRupees(amount: number) {
 
 export function assertBrowserOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  if (!origin) return;
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!origin) {
+    const bearer = request.headers.get("authorization")?.toLowerCase().startsWith("bearer ") ?? false;
+    const cookie = request.headers.get("cookie") ?? "";
+    const sessionCookie = cookie.includes("uphaar_access=") || cookie.includes("uphaar_refresh=");
+    if (!bearer && sessionCookie) throw new AuthorizationError("Cross-site request blocked.");
+    return;
+  }
   if (!host) throw new AuthorizationError("Cross-site request blocked.");
   let url: URL;
   try {

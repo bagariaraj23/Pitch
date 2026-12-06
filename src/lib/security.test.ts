@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { passwordError } from "./password-policy";
-import { hashToken, parseChipRupees, safeEqual, safeHttpUrl } from "./security";
+import { assertBrowserOrigin, hashToken, parseChipRupees, safeEqual, safeHttpUrl } from "./security";
 
 assert.equal(safeHttpUrl("javascript:alert(1)"), null);
 assert.equal(safeHttpUrl("data:text/html,hi"), null);
@@ -22,5 +22,30 @@ assert.notEqual(hashToken("a"), hashToken("b"));
 
 assert.equal(passwordError("holiday1"), "Include an uppercase letter.");
 assert.equal(passwordError("Uphaardemo1"), null);
+
+assert.throws(() =>
+  assertBrowserOrigin(
+    new Request("http://127.0.0.1/api/auth/login", {
+      method: "POST",
+      headers: { cookie: "uphaar_access=abc", host: "127.0.0.1" },
+    }),
+  ),
+);
+assert.doesNotThrow(() =>
+  assertBrowserOrigin(
+    new Request("http://127.0.0.1/api/auth/login", {
+      method: "POST",
+      headers: { authorization: "Bearer abc", host: "127.0.0.1" },
+    }),
+  ),
+);
+assert.doesNotThrow(() =>
+  assertBrowserOrigin(
+    new Request("http://127.0.0.1/api/auth/login", {
+      method: "POST",
+      headers: { origin: "http://127.0.0.1", host: "127.0.0.1" },
+    }),
+  ),
+);
 
 console.log("security checks passed");
