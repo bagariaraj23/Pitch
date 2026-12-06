@@ -45,6 +45,8 @@ class TokenStore {
 }
 
 class ApiService {
+  Future<bool>? _refreshing;
+
   ApiService(this.tokens) {
     dio = Dio(BaseOptions(
       baseUrl: AppConfig.apiBaseUrl,
@@ -64,23 +66,17 @@ class ApiService {
         final alreadyRetried = error.requestOptions.extra['retried'] == true;
         if (response?.statusCode == 401 && !alreadyRetried && !error.requestOptions.path.contains('/auth/')) {
           final refresh = await tokens.readRefresh();
-          if (refresh != null) {
-            try {
-              final refreshed = await Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)).post(
-                '/api/auth/refresh',
-                data: {'refreshToken': refresh},
-              );
-              final access = refreshed.data['accessToken'] as String;
-              final nextRefresh = refreshed.data['refreshToken'] as String;
-              await tokens.save(access, nextRefresh);
+          if (refresh != null && await _refreshOnce()) {
+            final access = await tokens.readAccess();
+            if (access != null && access.isNotEmpty) {
               final request = error.requestOptions;
               request.extra['retried'] = true;
               request.headers['authorization'] = 'Bearer $access';
               final replay = await dio.fetch(request);
               return handler.resolve(replay);
-            } catch (_) {
-              await tokens.clear();
             }
+          } else if (refresh != null && await tokens.readRefresh() == refresh) {
+            await tokens.clear();
           }
         }
         handler.next(error);
@@ -90,6 +86,33 @@ class ApiService {
 
   final TokenStore tokens;
   late final Dio dio;
+
+  Future<bool> _refreshOnce() {
+    final existing = _refreshing;
+    if (existing != null) return existing;
+    final run = _refresh();
+    _refreshing = run;
+    return run.whenComplete(() {
+      if (identical(_refreshing, run)) _refreshing = null;
+    });
+  }
+
+  Future<bool> _refresh() async {
+    final refresh = await tokens.readRefresh();
+    if (refresh == null || refresh.isEmpty) return false;
+    try {
+      final refreshed = await Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)).post(
+        '/api/auth/refresh',
+        data: {'refreshToken': refresh},
+      );
+      final access = refreshed.data['accessToken'] as String;
+      final nextRefresh = refreshed.data['refreshToken'] as String;
+      await tokens.save(access, nextRefresh);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<Map<String, dynamic>> getJson(String path) async {
     final response = await dio.get(path);
