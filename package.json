@@ -9,7 +9,7 @@
     "lint": "eslint",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy",
+    "db:deploy": "node scripts/migrate.mjs",
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate"
   },
@@ -20,6 +20,7 @@
     "@base-ui/react": "^1.9.0",
     "@electric-sql/pglite": "^0.6.1",
     "@prisma/client": "^5.22.0",
+    "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",

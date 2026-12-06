@@ -10,7 +10,7 @@ There are two clients on one API, in the same shape as a Next.js backend plus a 
 - **App** — Flutter for Android, iOS, and the web, using Provider, GoRouter, and Dio
 - **API** — Next.js route handlers, JWT access and refresh tokens
 - **Database** — PostgreSQL with Prisma
-- **Cache** — in-memory, and Upstash Redis when `REDIS_REST_URL` is set
+- **Cache** — in-memory, and the Upstash Redis database Uphaar when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set
 - **Payments** — Razorpay. A chip-in stays pending until Razorpay signs the payment. Nothing is marked paid without that.
 
 ## Google sign-in
@@ -65,6 +65,13 @@ npm run dev
 The site listens on port **3847**.
 
 Without Docker, create a database named `uphaar` and put its URL in `DATABASE_URL`.
+
+The published site stores rows in the Neon project **Uphaar**, branch `production`, database `neondb`, when these environment variables are set on the app:
+
+- `UPHAAR_DATABASE_URL` — pooled connection string
+- `UPHAAR_DIRECT_URL` — direct connection string, used when the app is built so Prisma can migrate
+
+Add them under Secrets for the Uphaar app at [cursor.com/dashboard/apps](https://cursor.com/dashboard/apps). Copy both strings from the Neon console for that branch. Leave the passwords out of git and out of chat. Until those two are set, the published app keeps using the database Cursor attached. `GET /api/health` reports `"store":"neon"` once the pooled string is in use.
 
 ## Run the app
 
