@@ -34,7 +34,7 @@ class GoogleSignInService {
   /// Signs out the cached Google account first so the picker is shown.
   Future<GoogleSignInNativeResult> signInWithAccountPicker() async {
     if (_client == null) {
-      return GoogleSignInNativeFailure('Google sign-in is not configured.');
+      return GoogleSignInNativeFailure('Google sign-in is not set up on this server yet.');
     }
     await signOut();
     try {
