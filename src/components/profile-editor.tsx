@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Toast } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client";
 import { BIRTHDAY_MONTHS } from "@/lib/profile";
+import { shopPreviewHint } from "@/lib/shop-copy";
 import { formatInr } from "@/lib/money";
 import type { ShelfWish } from "@/components/shelf";
 import { Portrait } from "@/components/portrait";
@@ -37,12 +39,13 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
   const photo = useLocalPhoto();
   const [pulling, setPulling] = useState(false);
   const [pullNote, setPullNote] = useState("");
-  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const toast = Toast.useToastManager();
+  const [shelfNote, setShelfNote] = useState("");
   const [error, setError] = useState("");
 
   function set<K extends keyof User>(key: K, value: User[K]) {
     setForm((current) => ({ ...current, [key]: value }));
-    setMessage("");
   }
 
   const portrait = form.hasAvatar ? `/api/users/${form.handle}/avatar?v=${photoTick}` : "";
@@ -54,6 +57,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
         onSubmit={async (event) => {
           event.preventDefault();
           setError("");
+          setSaving(true);
           try {
             await api("/api/users/me", {
               method: "PATCH",
@@ -70,10 +74,15 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
                 listed: form.listed,
               }),
             });
-            setMessage("Saved. Friends can read this on your page, even when you have no list.");
+            toast.add({
+              title: "Saved",
+              description: "Friends can read this on your page, even when you have no list.",
+            });
             router.refresh();
           } catch (err) {
             setError(err instanceof Error ? err.message : "Could not save.");
+          } finally {
+            setSaving(false);
           }
         }}
       >
@@ -124,7 +133,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
             )}
           </div>
         </div>
-        <p className="text-sm text-muted-foreground">pitch.app/u/{form.handle} · {form.email}</p>
+        <p className="text-sm text-muted-foreground">/u/{form.handle} · {form.email}</p>
         <Field label="Name" value={form.displayName} onChange={(value) => set("displayName", value)} />
         <Field label="City" value={form.city} onChange={(value) => set("city", value)} placeholder="Pune" />
         <div className="grid grid-cols-2 gap-3">
@@ -157,10 +166,13 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
             </select>
           </div>
         </div>
-        <p className="text-xs text-muted-foreground">Month and day only. The year stays off the page.</p>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.listed} onChange={(event) => set("listed", event.target.checked)} />
-          Show my page on People, so friends can see what I like
+        <p className="text-xs text-muted-foreground">Month and day only. The year stays off the page, and Uphaar does not send a reminder.</p>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={form.listed} onChange={(event) => set("listed", event.target.checked)} />
+          <span>
+            Also show my page to people I don’t share a list with
+            <span className="mt-1 block text-xs text-muted-foreground">People you already share a list with can see it either way. The direct link still works when this is off.</span>
+          </span>
         </label>
         <Area label="A little about you" value={form.bio} onChange={(value) => set("bio", value)} placeholder="I cook on Sundays and read on the train." />
         <Area label="Likes" value={form.likes} onChange={(value) => set("likes", value)} placeholder="Black coffee, linen, paper books" />
@@ -168,9 +180,10 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
         <Field label="Sizes" value={form.sizes} onChange={(value) => set("sizes", value)} placeholder="Shirt M, shoes 8" />
         <Area label="What a good gift looks like" value={form.giftNote} onChange={(value) => set("giftNote", value)} placeholder="Something I would use this month. Not a surprise party." />
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {message && <p className="text-sm">{message}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" className="h-10">Save</Button>
+          <Button type="submit" className="h-10" disabled={saving}>
+            {saving ? "Saving" : "Save"}
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -230,6 +243,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
             {pulling ? "Reading" : "Fetch"}
           </Button>
         </div>
+        <p className="text-xs text-muted-foreground">{shopPreviewHint}</p>
         {(wish.imageUrl || wish.title || photo.localUrl) && (
           <div className="flex gap-3 rounded-xl border p-3">
             <ProductPicture src={photo.localUrl || wish.imageUrl} />
@@ -276,7 +290,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
               setWish({ title: "", amount: "", note: "", url: "", imageUrl: "", merchant: "" });
               photo.reset();
               setPullNote("");
-              setMessage("Added to your shelf.");
+              setShelfNote("Added to your shelf.");
               router.refresh();
             } catch (err) {
               setError(err instanceof Error ? err.message : "Could not add that.");
@@ -285,6 +299,7 @@ export function ProfileEditor({ user, wishes }: { user: User; wishes: ShelfWish[
         >
           Add to my shelf
         </Button>
+        {shelfNote && <p className="text-sm">{shelfNote}</p>}
         <ul>
           {wishes.map((item) => (
             <li key={item.id} className="gift">
