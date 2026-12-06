@@ -132,6 +132,45 @@
     font-weight: 520;
     letter-spacing: -0.03em;
   }
+  button:focus-visible,
+  select:focus-visible,
+  a:focus-visible,
+  summary:focus-visible,
+  input[type="checkbox"]:focus-visible,
+  input[type="radio"]:focus-visible,
+  input[type="file"]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+summary,
+label,
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="file"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="button"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+::file-selector-button {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
 }
 
 body {
@@ -324,8 +363,25 @@ body {
   }
 }
 
+.bone {
+  display: block;
+  border-radius: 0.45rem;
+  background: color-mix(in oklch, var(--foreground) 9%, var(--background));
+  animation: bone-pulse 1.15s ease-in-out infinite;
+}
+
+.bone-round {
+  border-radius: 999px;
+}
+
+@keyframes bone-pulse {
+  0%,
+  100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pot-ring, .page-enter, .paper-tilt, .note, .selected-mark, .pot-met {
+  .pot-ring, .page-enter, .paper-tilt, .note, .selected-mark, .pot-met, .bone {
     transition: none;
     animation: none;
   }
