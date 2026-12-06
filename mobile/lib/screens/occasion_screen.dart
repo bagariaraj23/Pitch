@@ -144,7 +144,7 @@ class _OccasionScreenState extends State<OccasionScreen> {
           for (final item in gifts) _gift(item, isHonoree, isOrganizer, signedIn, occasion['status'] == 'OPEN'),
           if (goals.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('Pitch in together', style: Theme.of(context).textTheme.headlineMedium),
+            Text('Give together', style: Theme.of(context).textTheme.headlineMedium),
             for (final goal in goals)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -154,7 +154,7 @@ class _OccasionScreenState extends State<OccasionScreen> {
           ],
           if (breakdown != null) ...[
             const SizedBox(height: 20),
-            Text('Who pitched in', style: Theme.of(context).textTheme.headlineMedium),
+            Text('Who gave', style: Theme.of(context).textTheme.headlineMedium),
             const Text('Only you can see this.'),
             for (final row in breakdown)
               ListTile(
