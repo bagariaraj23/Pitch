@@ -6,7 +6,10 @@ import { accessTokenStale } from "./session-time";
 const spoofed = new Request("https://uphaar.test/api/auth/login", {
   headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
 });
-assert.equal(clientAddress(spoofed), "direct");
+assert.equal(clientAddress(spoofed), "5.6.7.8");
+
+const unnamed = new Request("https://uphaar.test/api/auth/login");
+assert.equal(clientAddress(unnamed), null);
 
 const vercel = new Request("https://uphaar.test/api/auth/login", {
   headers: {

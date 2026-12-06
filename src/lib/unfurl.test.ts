@@ -62,4 +62,11 @@ assert.equal(nykaa?.title, "Minimalist Serum");
 assert.equal(looksLikeBlockedPage("Online Shopping India", "<html>"), true);
 assert.equal(looksLikeBlockedPage("Linen shirt", "<html><title>Linen shirt</title>"), false);
 
+const titled = parseProductHtml("<html><head><title>Copper pot</title></head></html>", "https://shop.example/pot");
+assert.equal(titled.title, "Copper pot");
+
+const started = Date.now();
+parseProductHtml(`${"<meta ".repeat(4000)}${"<script ".repeat(4000)}`, "https://shop.example/slow");
+assert.ok(Date.now() - started < 500);
+
 console.log("unfurl checks passed");

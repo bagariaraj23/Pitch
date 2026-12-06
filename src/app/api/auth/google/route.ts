@@ -4,7 +4,7 @@ import { AuthService, sessionUserSelect, shortId, slugify, toPublicUser } from "
 import { GoogleNotConfiguredError, GoogleVerifyTimeoutError, googleClientIds, verifyGoogleIdToken } from "@/lib/google-auth";
 import { blockedOrigin, error, fromError, json, withSession } from "@/lib/http";
 import { cleanText } from "@/lib/security";
-import { clientAddress, rateLimit } from "@/lib/rate-limit";
+import { rateLimit, rateLimitAddress } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   idToken: z.string().min(20).max(4096),
@@ -36,8 +36,7 @@ export async function POST(request: Request) {
   const blocked = blockedOrigin(request);
   if (blocked) return blocked;
 
-  const address = clientAddress(request);
-  if (!(await rateLimit(`google:${address}`, 20, 15 * 60 * 1000))) {
+  if (!(await rateLimitAddress(request, "google", 20, 15 * 60 * 1000))) {
     return error("Too many Google sign-in attempts. Wait a few minutes.", 429);
   }
 

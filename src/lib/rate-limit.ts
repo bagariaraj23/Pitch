@@ -64,12 +64,39 @@ export async function rateLimit(key: string, limit: number, windowMs: number) {
   return memoryLimit(key, limit, windowMs);
 }
 
+const TRUSTED_ADDRESS_HEADERS = [
+  "x-vercel-forwarded-for",
+  "cf-connecting-ip",
+  "fly-client-ip",
+  "true-client-ip",
+  "x-real-ip",
+];
+
+function addresses(header: string | null) {
+  if (!header) return [];
+  return header
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => ADDRESS.test(part));
+}
+
 /**
- * The address Vercel attaches. A visitor can set X-Forwarded-For to anything, so that header is ignored.
+ * The visitor, when a platform header or a proxy-appended forwarding list names them.
+ * Missing that information returns null. Callers then skip the address bucket
+ * instead of counting every visitor as one person.
  */
 export function clientAddress(request: Request) {
-  const header = request.headers.get("x-vercel-forwarded-for");
-  const ip = header?.split(",")[0]?.trim() ?? "";
-  if (ADDRESS.test(ip)) return ip;
-  return "direct";
+  for (const name of TRUSTED_ADDRESS_HEADERS) {
+    const ip = addresses(request.headers.get(name))[0];
+    if (ip) return ip;
+  }
+  const forwarded = addresses(request.headers.get("x-forwarded-for"));
+  return forwarded.at(-1) ?? null;
+}
+
+/** An address-wide limit. With no address, the request is not added to a shared bucket. */
+export async function rateLimitAddress(request: Request, prefix: string, limit: number, windowMs: number) {
+  const address = clientAddress(request);
+  if (!address) return true;
+  return rateLimit(`${prefix}:${address}`, limit, windowMs);
 }

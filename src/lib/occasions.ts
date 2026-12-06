@@ -325,12 +325,11 @@ export async function createOccasion(input: {
       where: { handle },
       select: { id: true, email: true, displayName: true },
     });
-    if (!linked) throw new NotFoundError("No one on Uphaar uses that name. Add their email instead.");
-    if (linked.id === input.organizerId) {
+    if (linked?.id === input.organizerId) {
       selfHonoree = true;
       email = null;
       honoreeName = linked.displayName;
-    } else {
+    } else if (linked) {
       linkedUserId = linked.id;
       email = linked.email;
       honoreeName = linked.displayName;
