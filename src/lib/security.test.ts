@@ -21,6 +21,6 @@ assert.equal(hashToken("same").length, 64);
 assert.notEqual(hashToken("a"), hashToken("b"));
 
 assert.equal(passwordError("holiday1"), "Include an uppercase letter.");
-assert.equal(passwordError("Pitchdemo1"), null);
+assert.equal(passwordError("Uphaardemo1"), null);
 
 console.log("security checks passed");
