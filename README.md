@@ -17,9 +17,9 @@ There are two clients on one API, in the same shape as a Next.js backend plus a 
 
 The website and the phone app ask Google for an ID token and send only that token to `POST /api/auth/google`. The server checks the signature, the expiry, the issuer, the audience, and that Google has verified the email. A new account still has to confirm they are 16 or older.
 
-Set `GOOGLE_CLIENT_ID` to the Web client id from Google Cloud. The same value is the phone app’s server client id (`--dart-define=GOOGLE_CLIENT_ID=...`). Leave it empty and the Google button stays hidden. There is no client secret in this app.
+Set `GOOGLE_CLIENT_ID` to the Web client id from Google Cloud. The same value is the phone app’s server client id (`--dart-define=GOOGLE_CLIENT_ID=...`). The Continue with Google button stays on sign-in and sign-up either way. With no client id, pressing it says Google is not set up. There is no client secret in this app.
 
-An email that already has a password is not joined to Google on its own. Sign in with the password, then link Google from your page. The Google email has to be the account email.
+A new Google account stops on a short page to choose a name, a page address, and a password. Until that is done, the rest of the app sends them back there. An email that already has a password is not joined to Google on its own. Sign in with the password, then link Google from your page. The Google email has to be the account email. Google can be removed from that page once a password is set.
 
 For Android, add an Android OAuth client for `app.uphaar.uphaar` and the app’s signing certificate. For iOS, add an iOS client for the bundle id. The ID token’s audience should still be the web client id.
 

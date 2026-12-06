@@ -39,10 +39,18 @@ export const publicUserSelect = {
   birthdayMonth: true,
   avatarType: true,
   listed: true,
+  accountReady: true,
   createdAt: true,
 } as const;
 
-const userSelect = publicUserSelect;
+/** The signed-in person. Password hash and Google subject stay off the JSON. */
+export const sessionUserSelect = {
+  ...publicUserSelect,
+  passwordHash: true,
+  googleSub: true,
+} as const;
+
+const userSelect = sessionUserSelect;
 
 export type PublicUser = {
   id: string;
@@ -59,6 +67,9 @@ export type PublicUser = {
   birthdayMonth: number | null;
   hasAvatar: boolean;
   listed: boolean;
+  accountReady: boolean;
+  hasPassword: boolean;
+  googleLinked: boolean;
 };
 
 export function toPublicUser(user: {
@@ -77,6 +88,11 @@ export function toPublicUser(user: {
   avatarType?: string;
   hasAvatar?: boolean;
   listed?: boolean;
+  accountReady?: boolean;
+  passwordHash?: string | null;
+  googleSub?: string | null;
+  hasPassword?: boolean;
+  googleLinked?: boolean;
 }): PublicUser {
   return {
     id: user.id,
@@ -93,6 +109,9 @@ export function toPublicUser(user: {
     birthdayMonth: user.birthdayMonth,
     hasAvatar: user.hasAvatar ?? Boolean(user.avatarType),
     listed: user.listed ?? false,
+    accountReady: user.accountReady ?? true,
+    hasPassword: user.hasPassword ?? Boolean(user.passwordHash),
+    googleLinked: user.googleLinked ?? Boolean(user.googleSub),
   };
 }
 

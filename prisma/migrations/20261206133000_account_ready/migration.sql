@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "account_ready" BOOLEAN NOT NULL DEFAULT true;

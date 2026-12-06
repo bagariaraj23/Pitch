@@ -12,6 +12,7 @@ model User {
   email        String   @unique
   passwordHash String?  @map("password_hash")
   googleSub    String?  @unique @map("google_sub")
+  accountReady Boolean  @default(true) @map("account_ready")
   handle       String   @unique
   displayName  String   @map("display_name")
   bio           String   @default("")
