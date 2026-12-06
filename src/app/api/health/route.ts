@@ -2,6 +2,7 @@ import { databaseStore } from "@/lib/database-url";
 import { prisma } from "@/lib/prisma";
 import { json } from "@/lib/http";
 import { razorpayReady } from "@/lib/payments";
+import { cloudinaryConfigured } from "@/lib/cloudinary";
 import { redisConfigured } from "@/lib/redis";
 
 export async function GET() {
@@ -17,5 +18,6 @@ export async function GET() {
     store: databaseStore(),
     payments: razorpayReady() ? "ready" : "off",
     cache: redisConfigured() ? "redis" : "memory",
+    media: cloudinaryConfigured() ? "cloudinary" : "database",
   });
 }

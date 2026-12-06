@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { cacheDel } from "@/lib/cache";
+import { destroyPrivateImage, uploadPrivateImage } from "@/lib/cloudinary";
 import { fetchPublicImage } from "@/lib/remote-image";
 import { safeHttpUrl } from "@/lib/security";
 
@@ -35,18 +36,34 @@ export function itemPhotoAccess(input: {
 }
 
 export async function storeItemImage(itemId: string, bytes: Uint8Array, type: string) {
-  const data = { bytes: Buffer.from(bytes), type };
+  const previous = await prisma.itemImage.findUnique({ where: { itemId }, select: { publicId: true } });
+  let publicId = "";
+  try {
+    publicId = await uploadPrivateImage("items", itemId, bytes, type);
+  } catch {
+    publicId = "";
+  }
+  const kept = publicId ? null : Buffer.from(bytes);
   await prisma.itemImage.upsert({
     where: { itemId },
-    create: { itemId, ...data },
-    update: data,
+    create: { itemId, bytes: kept, type, publicId },
+    update: { bytes: kept, type, publicId },
   });
+  if (publicId && previous?.publicId && previous.publicId !== publicId) await destroyPrivateImage(previous.publicId);
   const item = await prisma.wishlistItem.update({
     where: { id: itemId },
     data: { imageType: type },
     select: { owner: { select: { handle: true } } },
   });
   if (item.owner) await cacheDel(`profile:${item.owner.handle}`);
+}
+
+/** Drops a stored product photo from Cloudinary and from the database row. */
+export async function releaseItemImage(itemId: string) {
+  const image = await prisma.itemImage.findUnique({ where: { itemId }, select: { publicId: true } });
+  if (image?.publicId) await destroyPrivateImage(image.publicId);
+  await prisma.itemImage.deleteMany({ where: { itemId } });
+  await prisma.wishlistItem.update({ where: { id: itemId }, data: { imageType: "" } });
 }
 
 /** Keeps a copy of a shop photo so the thumbnail still shows if that CDN refuses a later request. */

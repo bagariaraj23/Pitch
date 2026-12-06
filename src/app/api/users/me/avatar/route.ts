@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { cacheDel } from "@/lib/cache";
 import { sniffImage, stripImageMetadata } from "@/lib/avatar";
+import { destroyPrivateImage, uploadPrivateImage } from "@/lib/cloudinary";
 import { blockedOrigin, error, json } from "@/lib/http";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
@@ -22,10 +23,24 @@ export async function POST(request: Request) {
   const type = cleaned ? sniffImage(cleaned) : null;
   if (!cleaned || !type) return error("Use a JPEG, PNG, or WebP picture.");
 
+  const current = await prisma.user.findUnique({ where: { id: viewer.id }, select: { avatarPublicId: true } });
+  let publicId = "";
+  try {
+    publicId = await uploadPrivateImage("avatars", viewer.id, cleaned, type);
+  } catch {
+    publicId = "";
+  }
   await prisma.user.update({
     where: { id: viewer.id },
-    data: { avatarBytes: Buffer.from(cleaned), avatarType: type },
+    data: {
+      avatarBytes: publicId ? null : Buffer.from(cleaned),
+      avatarType: type,
+      avatarPublicId: publicId,
+    },
   });
+  if (publicId && current?.avatarPublicId && current.avatarPublicId !== publicId) {
+    await destroyPrivateImage(current.avatarPublicId);
+  }
   await cacheDel(`profile:${viewer.handle}`);
   return json({ hasAvatar: true });
 }
@@ -35,9 +50,11 @@ export async function DELETE(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in first.", 401);
+  const current = await prisma.user.findUnique({ where: { id: viewer.id }, select: { avatarPublicId: true } });
+  if (current?.avatarPublicId) await destroyPrivateImage(current.avatarPublicId);
   await prisma.user.update({
     where: { id: viewer.id },
-    data: { avatarBytes: null, avatarType: "" },
+    data: { avatarBytes: null, avatarType: "", avatarPublicId: "" },
   });
   await cacheDel(`profile:${viewer.handle}`);
   return json({ hasAvatar: false });

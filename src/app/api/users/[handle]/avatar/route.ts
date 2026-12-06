@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
+import { deliverStoredImage } from "@/lib/cloudinary";
 import { profileVisibleTo } from "@/lib/visibility";
 
 export async function GET(request: Request, context: { params: Promise<{ handle: string }> }) {
@@ -7,16 +8,16 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
   const viewer = await getViewer(request);
   const user = await prisma.user.findUnique({
     where: { handle },
-    select: { id: true, listed: true, avatarBytes: true, avatarType: true },
+    select: { id: true, listed: true, avatarBytes: true, avatarType: true, avatarPublicId: true },
   });
-  if (!user?.avatarBytes || !user.avatarType || !(await profileVisibleTo(viewer?.id ?? null, user))) {
+  if (!user?.avatarType || !(user.avatarBytes || user.avatarPublicId) || !(await profileVisibleTo(viewer?.id ?? null, user))) {
     return new Response(null, { status: 404 });
   }
-  return new Response(Buffer.from(user.avatarBytes), {
-    headers: {
-      "content-type": user.avatarType,
-      "cache-control": user.listed ? "public, max-age=300" : "private, no-store",
-      "x-content-type-options": "nosniff",
-    },
+  const delivered = deliverStoredImage({
+    bytes: user.avatarBytes ? new Uint8Array(user.avatarBytes) : null,
+    type: user.avatarType,
+    publicId: user.avatarPublicId,
+    shared: user.listed,
   });
+  return delivered ?? new Response(null, { status: 404 });
 }

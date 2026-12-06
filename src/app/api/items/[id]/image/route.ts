@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { sniffImage, stripImageMetadata } from "@/lib/avatar";
+import { deliverStoredImage } from "@/lib/cloudinary";
 import { itemPhotoAccess, storeItemImage } from "@/lib/item-image";
 import { blockedOrigin, error, json } from "@/lib/http";
 import { clientAddress, rateLimit } from "@/lib/rate-limit";
@@ -18,7 +19,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       status: true,
       owner: { select: { id: true, listed: true } },
       occasion: { select: { id: true, organizerId: true, honoreeId: true, code: true } },
-      image: { select: { bytes: true, type: true } },
+      image: { select: { bytes: true, type: true, publicId: true } },
     },
   });
   const sniffed = item?.image?.bytes ? sniffImage(new Uint8Array(item.image.bytes)) : null;
@@ -42,22 +43,21 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const codeMatches = Boolean(item?.occasion && presented && presented.length <= 80 && safeEqual(presented, item.occasion.code));
   const access = itemPhotoAccess({
     status: item?.status ?? "REMOVED",
-    hasImage: Boolean(sniffed),
+    hasImage: Boolean(sniffed || item?.image?.publicId),
     personal,
     ownerListed: Boolean(item?.owner?.listed),
     profileVisible,
     onOccasion,
     codeMatches,
   });
-  if (!item?.image?.bytes || !sniffed || access === "hidden") return MISSING;
-  return new Response(Buffer.from(item.image.bytes), {
-    headers: {
-      "content-type": sniffed,
-      "cache-control": access === "public" ? "public, max-age=300" : "private, no-store",
-      "x-content-type-options": "nosniff",
-      "cross-origin-resource-policy": access === "public" ? "cross-origin" : "same-origin",
-    },
+  if (!item?.image || access === "hidden") return MISSING;
+  const delivered = deliverStoredImage({
+    bytes: item.image.bytes ? new Uint8Array(item.image.bytes) : null,
+    type: item.image.type,
+    publicId: item.image.publicId,
+    shared: access === "public",
   });
+  return delivered ?? MISSING;
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {

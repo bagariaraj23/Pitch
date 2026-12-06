@@ -46,7 +46,9 @@ FAQ, privacy, and terms are at `/faq`, `/privacy`, and `/terms`.
 
 Pasting a product link fills the name, photo, and price when that shop sends a normal page preview. Uphaar then downloads the photo, checks that it is a JPEG, PNG, or WebP, strips location data, and keeps its own copy so the thumbnail still shows later. The same paste works on a person’s shelf and when adding a product to a list.
 
-Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other large shops usually answer a server with a bot check. The shareable link has the product name in the address and no picture. A browser on this machine hits the same wall. In that case Uphaar keeps the name and the link, and you add a photo of your own (under 1.2 MB). Profile photos work the same way: the file is checked, location data is removed, and Uphaar serves it. There is no Cloudinary account in this app. Cloudinary in a travel app signs an upload the phone sends itself; it does not fetch a shop’s product image.
+Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other large shops usually answer a server with a bot check. The shareable link has the product name in the address and no picture. A browser on this machine hits the same wall. In that case Uphaar keeps the name and the link, and you add a photo of your own (under 1.2 MB). Profile photos work the same way: the file is checked and location data is removed before it is stored.
+
+When `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` are set, those copies go to the **Uphaar** folder in Cloudinary (`Uphaar/avatars` and `Uphaar/items`) as private assets. The page still asks Uphaar who may see the photo, and the browser then receives a short-lived signed address. Without those three, the same photos stay in the database and the page serves the bytes itself. `GET /api/health` reports `"media":"cloudinary"` once the three are in use. This is narrower than a travel app: the phone does not upload straight to Cloudinary, and there is no video library.
 
 ## Run the website
 
@@ -72,6 +74,8 @@ The published site stores rows in the Neon project **Uphaar**, branch `productio
 - `UPHAAR_DIRECT_URL` — direct connection string, used when the app is built so Prisma can migrate
 
 Add them under Secrets for the Uphaar app at [cursor.com/dashboard/apps](https://cursor.com/dashboard/apps). Copy both strings from the Neon console for that branch. Leave the passwords out of git and out of chat. Until those two are set, the published app keeps using the database Cursor attached. `GET /api/health` reports `"store":"neon"` once the pooled string is in use.
+
+The same Secrets page is where the Cloudinary names above belong. Copy the cloud name, API key, and API secret from the Cloudinary console for this product environment. The folder **Uphaar** is already there.
 
 ## Run the app
 
@@ -105,4 +109,4 @@ The website then opens Razorpay Checkout. The webhook is `POST /api/payments/raz
 
 ## What this does not copy from a travel app
 
-Map tiles, media hosting, email delivery, and a background scheduler are not part of gifting, so they are not in this repo. The cache degrades to memory when Redis is absent, the same way a two-tier cache should when the remote store is down.
+Map tiles, email delivery, and a background scheduler are not part of gifting, so they are not in this repo. Product and profile photos use the Cloudinary folder **Uphaar** when it is configured, and the database otherwise. The cache degrades to memory when Redis is absent, the same way a two-tier cache should when the remote store is down.
