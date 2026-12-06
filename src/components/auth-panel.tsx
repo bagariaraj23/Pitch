@@ -99,6 +99,12 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
               : "Use the email you signed up with, or the name on the account."}
           </p>
         </div>
+        <GoogleSignIn next={next} requireAge onError={setError} />
+        <div className="flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-muted-foreground">
+          <span className="h-px flex-1 bg-foreground/10" />
+          or use email
+          <span className="h-px flex-1 bg-foreground/10" />
+        </div>
         {signingUp && (
           <div className="space-y-1.5">
             <Label htmlFor="signup-name">Your name</Label>
@@ -188,7 +194,6 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
             {signingUp ? "I already have an account" : "I need a new account"}
           </button>
         </div>
-        <GoogleSignIn next={next} ofAge={ofAge} requireAge={signingUp} onError={setError} />
       </form>
       <aside className="border border-foreground/10 bg-card/70 px-5 py-6">
         <p className="kicker">A list, then a link</p>
