@@ -17,7 +17,7 @@ Android goes to Firebase App Distribution. iOS goes to TestFlight. Until the sec
 
 ### Android, once
 
-1. In [Firebase](https://console.firebase.google.com), create a project and an Android app with package name `app.uphaar.uphaar`. Copy the App ID (`1:…:android:…`).
+1. The Firebase project is [uphaar-3f85b](https://console.firebase.google.com/project/uphaar-3f85b/overview). The Android app package is `app.uphaar.uphaar`. Put the downloaded `google-services.json` at `mobile/android/app/google-services.json`. That client file is safe to commit. Copy the App ID (`1:…:android:…`) for the distribution secret below.
 2. App Distribution: create a tester group named `testers` and add the people who should install the build.
 3. Google Cloud: a service account with the **Firebase App Distribution Admin** role. Download its JSON key.
 4. An upload keystore, kept private:
@@ -43,7 +43,7 @@ base64 -i uphaar-upload.jks | pbcopy
 
 6. For Google sign-in on a signed release, add that keystore’s SHA-1 in the Firebase Android app settings (and the matching OAuth client in Google Cloud).
 
-Do not commit the keystore or `google-services.json`. The app does not need the Firebase SDK to receive an App Distribution build.
+Do not commit the upload keystore or the App Distribution service-account JSON. The Android client file `google-services.json` belongs in `mobile/android/app/`. The Google services plugin (4.6.0) and Firebase Analytics (BoM 35.2.0) are already on the Android app module. The plugin reads the config file when that file is present.
 
 ### iOS and TestFlight, once
 
