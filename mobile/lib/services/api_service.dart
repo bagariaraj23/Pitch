@@ -6,8 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 
 class TokenStore {
-  static const _access = 'pitch_access';
-  static const _refresh = 'pitch_refresh';
+  static const _access = 'uphaar_access';
+  static const _refresh = 'uphaar_refresh';
   final _secure = const FlutterSecureStorage();
 
   Future<String?> readAccess() => _read(_access);
@@ -106,7 +106,7 @@ class ApiService {
     if (error is DioException) {
       final data = error.response?.data;
       if (data is Map && data['error'] is String) return data['error'] as String;
-      return 'Could not reach Pitch.';
+      return 'Could not reach Uphaar.';
     }
     return 'Something went wrong.';
   }
