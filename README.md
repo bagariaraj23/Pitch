@@ -19,7 +19,7 @@ The website and the phone app ask Google for an ID token and send only that toke
 
 Set `GOOGLE_CLIENT_ID` to the Web client id from Google Cloud. The same value is the phone app’s server client id (`--dart-define=GOOGLE_CLIENT_ID=...`). The Continue with Google button stays on sign-in and sign-up either way. With no client id, pressing it says Google is not set up.
 
-There are two web clients. Local development uses the client whose JavaScript origins include localhost. Production uses only `317461623090-inid4u6qndbk8tlb164e65ndb49pvbrs.apps.googleusercontent.com`. The JSON Google lets you download contains a client secret. Those files are gitignored, including `api_service_uphaar_client_secret_317461623090-inid4u6qndbk8tlb164e65ndb49pvbrs.apps.googleusercontent.com.json`. This app never reads that secret.
+There are two web clients. Local development uses the client whose JavaScript origins include localhost. Production uses only the production web client, set as `GOOGLE_CLIENT_ID` on the published app. The JSON Google lets you download contains a client secret. Any file whose name contains `client_secret` is gitignored. This app never reads that secret.
 
 A new Google account stops on a short page to choose a name, a page address, and a password. Until that is done, the rest of the app sends them back there. An email that already has a password is not joined to Google on its own. Sign in with the password, then link Google from your page. The Google email has to be the account email. Google can be removed from that page once a password is set.
 
@@ -53,8 +53,10 @@ Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMar
 PostgreSQL has to be running. With Docker:
 
 ```bash
+export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
 docker compose -f docker-compose.dev.yml up -d
 cp .env.example .env
+# Put the same password into DATABASE_URL in .env.
 npm install
 npx prisma migrate deploy
 npm run dev
