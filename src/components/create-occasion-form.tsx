@@ -101,7 +101,7 @@ export function CreateOccasionForm() {
         <div className="space-y-2 rounded-2xl border p-4">
           <p className="text-sm font-medium">Only for the person receiving</p>
           <p className="text-sm leading-6 text-muted-foreground">
-            Shown once, because Pitch keeps only a hash of it. They open it, sign in, and confirm the list is theirs. After that they use the public page while signed in. You can make a new private link from the list until they join. Do not open this link in your own signed-in browser if you are not the receiver.
+            Shown once, because Uphaar keeps only a hash of it. They open it, sign in, and confirm the list is theirs. After that they use the public page while signed in. You can make a new private link from the list until they join. Do not open this link in your own signed-in browser if you are not the receiver.
           </p>
           <p className="break-all text-sm">{claimLink}</p>
         </div>
@@ -127,7 +127,7 @@ export function CreateOccasionForm() {
             key={option.id}
             type="button"
             onClick={() => setKind(option.id)}
-            className={`rounded-2xl border p-4 text-left ${kind === option.id ? "border-foreground bg-card" : "border-border"}`}
+            className={`rounded-2xl border p-4 text-left ${kind === option.id ? "border-foreground bg-card" : "border-border hover:bg-muted"}`}
           >
             <p className="text-sm font-medium">{option.label}</p>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{option.line}</p>
@@ -143,7 +143,7 @@ export function CreateOccasionForm() {
                 key={option.id}
                 type="button"
                 onClick={() => setCelebration(option.id)}
-                className={`h-8 rounded-full border px-3 text-sm ${celebration === option.id ? "border-foreground bg-foreground text-background" : "border-border"}`}
+                className={`h-8 rounded-full border px-3 text-sm ${celebration === option.id ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted"}`}
               >
                 {option.label}
               </button>
@@ -163,7 +163,7 @@ export function CreateOccasionForm() {
       )}
       {gifts && !selfHonoree && (
         <div className="space-y-2">
-          <Label htmlFor="find">Find them on Pitch</Label>
+          <Label htmlFor="find">Find them on Uphaar</Label>
           {linked ? (
             <div className="flex items-center justify-between gap-3 rounded-2xl border p-3">
               <span className="inline-flex items-center gap-3 text-sm">
@@ -216,7 +216,7 @@ export function CreateOccasionForm() {
           <p className="text-xs text-muted-foreground">
             {linked
               ? "The list links to their page. They open it while signed in. You do not need their email, and it is not shown."
-              : "If they are not on Pitch yet, type their name and email below."}
+              : "If they are not on Uphaar yet, type their name and email below."}
           </p>
         </div>
       )}
@@ -290,7 +290,7 @@ function PrivacyChoice({
     <button
       type="button"
       onClick={onSelect}
-      className={`w-full rounded-2xl border p-4 text-left ${anonymous && checked ? "banner-anonymous border-transparent" : checked ? "banner-named border-transparent" : "bg-transparent"}`}
+      className={`w-full rounded-2xl border p-4 text-left ${anonymous && checked ? "banner-anonymous border-transparent" : checked ? "banner-named border-transparent" : "bg-transparent hover:bg-muted"}`}
     >
       <p className="text-sm font-medium">{checked ? "Selected · " : ""}{title}</p>
       <p className="mt-1 text-sm leading-6 opacity-90">{body}</p>
