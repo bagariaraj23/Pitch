@@ -13,6 +13,16 @@ There are two clients on one API, in the same shape as a Next.js backend plus a 
 - **Cache** — in-memory, and Upstash Redis when `REDIS_REST_URL` is set
 - **Payments** — Razorpay. A chip-in stays pending until Razorpay signs the payment. Nothing is marked paid without that.
 
+## Google sign-in
+
+The website and the phone app ask Google for an ID token and send only that token to `POST /api/auth/google`. The server checks the signature, the expiry, the issuer, the audience, and that Google has verified the email. A new account still has to confirm they are 16 or older.
+
+Set `GOOGLE_CLIENT_ID` to the Web client id from Google Cloud. The same value is the phone app’s server client id (`--dart-define=GOOGLE_CLIENT_ID=...`). Leave it empty and the Google button stays hidden. There is no client secret in this app.
+
+An email that already has a password is not joined to Google on its own. Sign in with the password, then link Google from your page. The Google email has to be the account email.
+
+For Android, add an Android OAuth client for `app.uphaar.uphaar` and the app’s signing certificate. For iOS, add an iOS client for the bundle id. The ID token’s audience should still be the web client id.
+
 ## Privacy
 
 Chip-ins are never shown to other gifters.
