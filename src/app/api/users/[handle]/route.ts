@@ -4,6 +4,7 @@ import { cacheGet, cacheSet } from "@/lib/cache";
 import { error, json } from "@/lib/http";
 import { publicImageUrl } from "@/lib/item-image";
 import { safeHttpUrl } from "@/lib/security";
+import { profileVisibleTo } from "@/lib/visibility";
 
 export async function GET(request: Request, context: { params: Promise<{ handle: string }> }) {
   const { handle } = await context.params;
@@ -16,15 +17,45 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
 
   const user = await prisma.user.findUnique({
     where: { handle },
-    include: {
+    select: {
+      id: true,
+      handle: true,
+      displayName: true,
+      bio: true,
+      likes: true,
+      dislikes: true,
+      sizes: true,
+      city: true,
+      giftNote: true,
+      birthdayDay: true,
+      birthdayMonth: true,
+      avatarType: true,
+      listed: true,
       items: {
         where: { occasionId: null, status: { not: "REMOVED" } },
         orderBy: { createdAt: "desc" },
-        include: { claims: { where: { status: "active" }, include: { claimer: { select: { displayName: true, handle: true, id: true } } } } },
+        select: {
+          id: true,
+          title: true,
+          url: true,
+          note: true,
+          imageUrl: true,
+          imageType: true,
+          merchant: true,
+          amountPaise: true,
+          priceBand: true,
+          status: true,
+          claims: {
+            where: { status: "active" },
+            orderBy: { createdAt: "asc" },
+            take: 1,
+            select: { claimerId: true },
+          },
+        },
       },
     },
   });
-  if (!user) return error("We could not find that person.", 404);
+  if (!user || !(await profileVisibleTo(viewer?.id ?? null, user))) return error("We could not find that person.", 404);
 
   const isSelf = viewer?.id === user.id;
   const wishes = user.items.map((item) => {
@@ -61,6 +92,6 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
     },
     wishes,
   };
-  if (!viewer) await cacheSet(cacheKey, JSON.stringify(payload));
+  if (!viewer && user.listed) await cacheSet(cacheKey, JSON.stringify(payload));
   return json(payload);
 }

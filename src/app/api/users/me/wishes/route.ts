@@ -7,6 +7,8 @@ import { bandForAmount, rupeesToPaise } from "@/lib/money";
 import { rememberProductImage } from "@/lib/item-image";
 import { assertPublicUrl } from "@/lib/unfurl";
 import { cleanText, requireSafeHttpUrl } from "@/lib/security";
+import { STANDING_WISH_CAP } from "@/lib/limits";
+import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   title: z.string().trim().min(2).max(80),
@@ -22,6 +24,13 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in first.", 401);
+  if (!(await rateLimit(`wish:${viewer.id}:${clientAddress(request)}`, 12, 60 * 60 * 1000))) {
+    return error("Too many wishes. Wait a while.", 429);
+  }
+  const held = await prisma.wishlistItem.count({
+    where: { ownerId: viewer.id, occasionId: null, status: { not: "REMOVED" } },
+  });
+  if (held >= STANDING_WISH_CAP) return error(`A shelf holds ${STANDING_WISH_CAP} wishes. Remove one to add another.`);
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Add a name and a price for the wish.");
   let amountPaise: number;
