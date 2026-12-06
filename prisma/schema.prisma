@@ -10,7 +10,8 @@ datasource db {
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
-  passwordHash String   @map("password_hash")
+  passwordHash String?  @map("password_hash")
+  googleSub    String?  @unique @map("google_sub")
   handle       String   @unique
   displayName  String   @map("display_name")
   bio           String   @default("")
