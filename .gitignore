@@ -47,3 +47,8 @@ mobile/.env
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Google OAuth client downloads. The JSON contains a client secret.
+# This app only uses the public client id. Never commit these files.
+*client_secret*.json
+api_service_uphaar_client_secret_317461623090-inid4u6qndbk8tlb164e65ndb49pvbrs.apps.googleusercontent.com.json
