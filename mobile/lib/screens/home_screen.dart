@@ -54,7 +54,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.watch<AuthProvider>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Uphaar'),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Uphaar', style: TextStyle(fontSize: 20, height: 1.1)),
+            Text('Gifting, sorted', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400)),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => auth.signedIn ? context.push('/me') : context.push('/login'),
