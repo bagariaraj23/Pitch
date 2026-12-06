@@ -1,4 +1,4 @@
-# Pitch app
+# Uphaar app
 
 Flutter client for Android, iOS, and the web. It talks to the Next.js API in the repo root.
 
