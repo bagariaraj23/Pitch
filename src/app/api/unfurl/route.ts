@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to add a product.", 401);
-  if (!rateLimit(`unfurl:${viewer.id}`, 30, 60 * 60 * 1000) || !rateLimit(`unfurl-ip:${clientAddress(request)}`, 40, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`unfurl:${viewer.id}`, 30, 60 * 60 * 1000)) || !(await rateLimit(`unfurl-ip:${clientAddress(request)}`, 40, 60 * 60 * 1000))) {
     return error("Too many product links. Wait a little, or type the name and price.", 429);
   }
 

@@ -3,6 +3,7 @@ import { getViewer } from "@/lib/auth";
 import { blockedOrigin, error, fromError, json } from "@/lib/http";
 import { createOccasion, listOccasionsFor } from "@/lib/occasions";
 import { rupeesToPaise } from "@/lib/money";
+import { rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   title: z.string().trim().min(3).max(80),
@@ -44,6 +45,9 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await getViewer(request);
   if (!viewer) return error("Sign in to start an occasion.", 401);
+  if (!(await rateLimit(`list:${viewer.id}`, 6, 60 * 60 * 1000))) {
+    return error("Too many new lists. Wait a while.", 429);
+  }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Name the list, say who it is for, and choose whether the pot names people.");
   const groupList = parsed.data.occasionType === "SECRET_SANTA" || parsed.data.occasionType === "KITTY" || parsed.data.occasionType === "FUND" || parsed.data.occasionType === "TRIP_RETURN";

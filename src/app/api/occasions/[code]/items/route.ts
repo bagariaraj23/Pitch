@@ -6,6 +6,7 @@ import { rememberProductImage } from "@/lib/item-image";
 import { addItem } from "@/lib/occasions";
 import { assertPublicUrl } from "@/lib/unfurl";
 import { rupeesToPaise } from "@/lib/money";
+import { clientAddress, rateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   title: z.string().trim().min(2).max(80),
@@ -29,6 +30,9 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
   const allowed = viewer.id === occasion.organizerId || viewer.id === occasion.honoreeId;
   if (!allowed) return error("Only the receiver or the organizer can add wishes.", 403);
   if (occasion.status === "SETTLED") return error("This occasion is already wrapped up.");
+  if (!(await rateLimit(`item:${viewer.id}:${clientAddress(request)}`, 20, 60 * 60 * 1000))) {
+    return error("Too many gifts. Wait a while.", 429);
+  }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Add a name and a price.");
