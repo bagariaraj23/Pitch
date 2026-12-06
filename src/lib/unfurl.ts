@@ -254,7 +254,7 @@ async function readPage(url: string, hops = 0): Promise<{ url: string; html: str
       signal: controller.signal,
       headers: {
         accept: "text/html,application/xhtml+xml",
-        "user-agent": "Mozilla/5.0 (compatible; PitchLinkPreview/1.0; +https://pitch.app)",
+        "user-agent": "Mozilla/5.0 (compatible; UphaarLinkPreview/1.0)",
       },
     });
     if (response.status >= 300 && response.status < 400) {
