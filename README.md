@@ -1,5 +1,7 @@
 # Uphaar
 
+Gifting, sorted.
+
 A shared list for a gift. Paste a shop link. When the shop sends a preview, the name, photo, and price show up for everyone with the link. When it doesn’t, the name still comes from the link and you add a photo. Someone claims it, and the list marks it taken so it is not bought twice. A claim reserves the gift. The purchase happens on the shop.
 
 There are two clients on one API, in the same shape as a Next.js backend plus a Flutter app:
