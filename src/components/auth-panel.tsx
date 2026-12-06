@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -187,6 +188,7 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
             {signingUp ? "I already have an account" : "I need a new account"}
           </button>
         </div>
+        <GoogleSignIn next={next} ofAge={ofAge} requireAge={signingUp} onError={setError} />
       </form>
       <aside className="border border-foreground/10 bg-card/70 px-5 py-6">
         <p className="kicker">A list, then a link</p>
