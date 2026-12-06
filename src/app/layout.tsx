@@ -17,9 +17,9 @@ const display = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Uphaar — gifts people actually want",
+  title: "Uphaar — Gifting, sorted",
   description:
-    "Share one link for a farewell, birthday, or trip fund. They list what they want. You select a gift or chip in, without doubling up.",
+    "Gifting, sorted. Share one link for a farewell, birthday, or trip fund. They list what they want. You select a gift or chip in, without doubling up.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

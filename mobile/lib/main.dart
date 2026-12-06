@@ -62,7 +62,7 @@ class _UphaarAppState extends State<UphaarApp> {
         ChangeNotifierProvider.value(value: widget.auth),
       ],
       child: MaterialApp.router(
-        title: 'Uphaar',
+        title: 'Uphaar — Gifting, sorted',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: scheme,
