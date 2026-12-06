@@ -14,15 +14,31 @@ export function securityHeaders(host: string | null) {
   return headers;
 }
 
-export function allowedCorsOrigin(origin: string | null, host: string | null) {
-  if (!origin || !host) return null;
+function hostMatches(originHost: string, candidate: string | null | undefined) {
+  if (!candidate) return false;
+  for (const part of candidate.split(",")) {
+    const value = part.trim().toLowerCase();
+    if (!value) continue;
+    if (value === originHost) return true;
+    const port = value.endsWith(":443") || value.endsWith(":80");
+    if (port && value.slice(0, value.lastIndexOf(":")) === originHost) return true;
+  }
+  return false;
+}
+
+/** The public site name is the Host header and the request URL. A proxy's
+ * x-forwarded-host can name an internal hop, so it is not enough on its own. */
+export function allowedCorsOrigin(origin: string | null, hosts: Array<string | null | undefined>) {
+  if (!origin) return null;
   let url: URL;
   try {
     url = new URL(origin);
   } catch {
     return null;
   }
-  if (url.host === host) return origin;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  const originHost = url.host.toLowerCase();
+  if (hosts.some((host) => hostMatches(originHost, host))) return origin;
   const extra = process.env.APP_WEB_ORIGIN?.trim() || process.env.NEXT_PUBLIC_APP_WEB_URL?.trim();
   if (extra && origin === extra) return origin;
   return null;

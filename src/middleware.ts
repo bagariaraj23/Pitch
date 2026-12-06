@@ -4,7 +4,7 @@ import { allowedCorsOrigin, securityHeaders } from "@/lib/http-policy";
 import { accessTokenStale } from "@/lib/session-time";
 
 export function middleware(request: NextRequest) {
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const host = request.headers.get("host") ?? request.nextUrl.host;
   const isApi = request.nextUrl.pathname.startsWith("/api");
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-uphaar-path", request.nextUrl.pathname);
@@ -28,7 +28,7 @@ export function middleware(request: NextRequest) {
   }
 
   if (isApi) {
-    const allow = allowedCorsOrigin(request.headers.get("origin"), host);
+    const allow = allowedCorsOrigin(request.headers.get("origin"), [request.headers.get("host"), request.nextUrl.host]);
     if (allow) {
       response.headers.set("access-control-allow-origin", allow);
       response.headers.set("access-control-allow-methods", "GET,POST,PATCH,DELETE,OPTIONS");

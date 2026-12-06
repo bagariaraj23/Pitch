@@ -56,5 +56,41 @@ assert.doesNotThrow(() =>
     }),
   ),
 );
+assert.doesNotThrow(() =>
+  assertBrowserOrigin(
+    new Request("https://uphaar.apps.grok.bot/api/auth/google", {
+      method: "POST",
+      headers: {
+        origin: "https://uphaar.apps.grok.bot",
+        host: "uphaar.apps.grok.bot",
+        "x-forwarded-host": "internal.proxy",
+      },
+    }),
+  ),
+);
+assert.doesNotThrow(() =>
+  assertBrowserOrigin(
+    new Request("https://uphaar.apps.grok.bot/api/auth/google", {
+      method: "POST",
+      headers: {
+        origin: "https://uphaar.apps.grok.bot",
+        host: "uphaar.apps.grok.bot:443",
+        "x-forwarded-host": "internal.proxy",
+      },
+    }),
+  ),
+);
+assert.throws(() =>
+  assertBrowserOrigin(
+    new Request("https://uphaar.apps.grok.bot/api/auth/google", {
+      method: "POST",
+      headers: {
+        origin: "https://evil.example",
+        host: "uphaar.apps.grok.bot",
+        "x-forwarded-host": "evil.example",
+      },
+    }),
+  ),
+);
 
 console.log("security checks passed");
