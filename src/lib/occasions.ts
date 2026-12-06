@@ -267,7 +267,7 @@ export async function createOccasion(input: {
       where: { handle },
       select: { id: true, email: true, displayName: true },
     });
-    if (!linked) throw new NotFoundError("No one on Pitch uses that name. Add their email instead.");
+    if (!linked) throw new NotFoundError("No one on Uphaar uses that name. Add their email instead.");
     if (linked.id === input.organizerId) {
       selfHonoree = true;
       email = null;
@@ -280,7 +280,7 @@ export async function createOccasion(input: {
   }
   const groupList = input.occasionType === "SECRET_SANTA" || input.occasionType === "KITTY" || input.occasionType === "FUND" || input.occasionType === "TRIP_RETURN";
   if (!selfHonoree && !email && !groupList) {
-    throw new ValidationError("Add the receiver’s email, or pick their Pitch page, so only they can claim the list.");
+    throw new ValidationError("Add the receiver’s email, or pick their Uphaar page, so only they can claim the list.");
   }
   const receiverClaimToken = email ? randomBytes(32).toString("base64url") : null;
 
