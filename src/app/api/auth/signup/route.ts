@@ -26,7 +26,8 @@ export async function POST(request: Request) {
 
   const email = parsed.data.email.toLowerCase();
   try {
-    const taken = await prisma.user.findUnique({ where: { email } });
+    const taken = await prisma.user.findUnique({ where: { email }, select: { googleSub: true, passwordHash: true } });
+    if (taken?.googleSub && !taken.passwordHash) return error("This email signs in with Google.", 409);
     if (taken) return error("This email is already in use. Sign in with that account or use a different email.", 409);
 
     let handle = slugify(parsed.data.displayName);

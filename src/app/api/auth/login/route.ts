@@ -37,13 +37,14 @@ export async function POST(request: Request) {
           where: { OR: [{ handle: identifier.toLowerCase() }, { handle: slugify(identifier) }] },
           select: { ...publicUserSelect, passwordHash: true },
         });
-    const matches = await AuthService.comparePassword(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+    const matches = await AuthService.comparePassword(parsed.data.password, user?.passwordHash || DUMMY_PASSWORD_HASH);
     if (!user) {
       return error(
         looksLikeEmail ? "No account uses that email. Create one instead." : "No account uses that name. Create one instead.",
         404,
       );
     }
+    if (!user.passwordHash) return error("This account signs in with Google.", 401);
     if (!matches) return error("That password does not match this account.", 401);
 
     const accessToken = AuthService.generateAccessToken(user);
