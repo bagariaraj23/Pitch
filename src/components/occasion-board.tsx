@@ -13,6 +13,7 @@ import { Portrait } from "@/components/portrait";
 import { api } from "@/lib/client";
 import { ProductPicture, uploadItemPhoto, useLocalPhoto } from "@/components/product-picture";
 import { BANDS, formatInr, occasionLabel } from "@/lib/money";
+import { shopPreviewHint } from "@/lib/shop-copy";
 
 type Person = { displayName: string; handle: string };
 type Item = {
@@ -236,7 +237,7 @@ export function OccasionBoard({ view }: { view: View }) {
           })}
           {goals.length > 0 && (
             <section className="mt-8">
-              <h2 className="text-2xl">Pitch in together</h2>
+              <h2 className="text-2xl">Give together</h2>
               <ul>
                 {goals.map((item) => (
                   <li key={item.id} className="gift">
@@ -274,7 +275,7 @@ export function OccasionBoard({ view }: { view: View }) {
         {view.breakdown && (
           <section>
             <p className="kicker">Only you can see this</p>
-            <h2 className="mt-1 text-3xl">Who pitched in</h2>
+            <h2 className="mt-1 text-3xl">Who gave</h2>
             {view.breakdown.length === 0 ? (
               <p className="mt-3 text-sm text-muted-foreground">Nothing in the pot yet.</p>
             ) : (
@@ -310,7 +311,7 @@ export function OccasionBoard({ view }: { view: View }) {
             <p className="kicker">Private link</p>
             <h2 className="mt-1 text-3xl">{view.occasion.honoreeName} has not joined</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              The first private link is shown only when you create the list, because Pitch stores it as a hash and cannot show it again. Make a new one if they have not joined yet. After they join, they just sign in.
+              The first private link is shown only when you create the list, because Uphaar stores it as a hash and cannot show it again. Make a new one if they have not joined yet. After they join, they just sign in.
             </p>
             {freshInvite ? (
               <p className="mt-3 break-all text-sm">{freshInvite}</p>
@@ -417,7 +418,7 @@ export function OccasionBoard({ view }: { view: View }) {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add a product</DialogTitle>
-            <DialogDescription>Paste a shop link. When the shop sends a preview, the name, photo, and price fill in. If it doesn't send a photo, add one. You can correct any of it.</DialogDescription>
+            <DialogDescription>Paste a shop link. When the shop sends a preview, the name, photo, and price fill in. If it doesn’t send a photo, add one. You can correct any of it. A claim reserves the gift. You buy it on the shop.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="link">Product link</Label>
@@ -450,7 +451,7 @@ export function OccasionBoard({ view }: { view: View }) {
                         setPullNote(
                           product.currency && product.currency !== "INR"
                             ? `The shop lists this in ${product.currency}. Enter the price in rupees.`
-                            : "Pitch could not read a price. Add it in rupees.",
+                            : "Uphaar could not read a price. Add it in rupees.",
                         );
                       }
                     })
@@ -463,6 +464,7 @@ export function OccasionBoard({ view }: { view: View }) {
                 {pulling ? "Reading" : "Fetch"}
               </Button>
             </div>
+            <p className="text-xs text-muted-foreground">{shopPreviewHint}</p>
           </div>
           {(wish.imageUrl || wish.title || photo.localUrl) && (
             <div className="flex gap-3 rounded-xl border p-3">
@@ -617,7 +619,7 @@ function RoleNote({ view }: { view: View }) {
     return (
       <p className="mt-4 max-w-xl text-sm leading-6">
         You organized this. Share this page with people who will give. You can see who claimed each product. {view.occasion.honoreeName} cannot.
-        {view.occasion.linkedProfile ? ` Their Pitch page is linked, so they can open this list while signed in.` : ""}
+        {view.occasion.linkedProfile ? ` Their Uphaar page is linked, so they can open this list while signed in.` : ""}
       </p>
     );
   }
@@ -666,7 +668,7 @@ async function openRazorpay(started: { keyId?: string; orderId?: string; amountP
       amount: started.amountPaise,
       currency: "INR",
       order_id: started.orderId,
-      name: "Pitch",
+      name: "Uphaar",
       description: "Chip-in",
       handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
         try {
