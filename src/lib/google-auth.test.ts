@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
+import { clientErrorText } from "./client-error";
 import { acceptedGoogleClaims } from "./google-auth";
+
+const hidden = new Error(
+  "Invalid `prisma.user.findUnique()` invocation:\n\n\nAuthentication failed against database server at `localhost`, the provided database credentials for `pitch` are not valid.\n\nPlease make sure to provide valid database credentials.\npostgresql://pitch:secret@localhost:5432/pitch",
+);
+assert.equal(
+  clientErrorText(hidden),
+  "Authentication failed against database server at `localhost`, the provided database credentials for `pitch` are not valid.",
+);
+assert.equal(clientErrorText(new Error("postgresql://user:secret@localhost/db")), "postgresql://…");
 
 const audience = "1234567890-app.apps.googleusercontent.com";
 const valid = {
