@@ -107,12 +107,27 @@ class _OccasionScreenState extends State<OccasionScreen> {
                     '/api/occasions/${widget.code}/claim-honoree',
                     {'token': view['receiverClaimToken']},
                   )),
-              child: const Text('This page is for me'),
+              child: const Text('This list is mine'),
             ),
           if (view['invitePending'] == true)
             const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('The receiver has not claimed this page. Only the private link from creation will let them in.'),
+              child: Text('They have not joined yet. Make a new private link from the web list if they missed the first one. After they join, signing in is enough.'),
+            ),
+          if (isHonoree && !isOrganizer)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('This list is yours. You see what is taken, not who is bringing it.'),
+            ),
+          if (isOrganizer && isHonoree)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('This is your list. Add what you want. You will not see who claims each gift.'),
+            ),
+          if (isOrganizer && !isHonoree)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('You organized this. You can see who is bringing each gift. They cannot.'),
             ),
           if (!isHonoree)
             FilledButton(
@@ -180,20 +195,36 @@ class _OccasionScreenState extends State<OccasionScreen> {
     final you = item['youSelected'] == true;
     final claimer = item['claimer'] as Map?;
     final label = you
-        ? 'You selected this'
+        ? 'You are bringing this'
         : claimer != null
-            ? 'Selected by ${claimer['displayName']}'
-            : 'Selected';
+            ? 'Being brought by ${claimer['displayName']}'
+            : 'Taken';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if ((item['imageUrl'] as String?)?.isNotEmpty == true)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  item['imageUrl'] as String,
+                  width: 64,
+                  height: 64,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const SizedBox(width: 64, height: 64),
+                ),
+              ),
+            ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(item['title'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if ((item['merchant'] as String?)?.isNotEmpty == true)
+                  Text(item['merchant'] as String, style: Theme.of(context).textTheme.bodySmall),
                 Text(inr(item['amountPaise'] as num)),
                 if (selected)
                   TweenAnimationBuilder<double>(
@@ -227,7 +258,7 @@ class _OccasionScreenState extends State<OccasionScreen> {
                       }
                       _act(() => context.read<ApiService>().postJson('/api/items/${item['id']}/claim', {}));
                     },
-                    child: const Text("I'll get this"),
+                    child: const Text("I'll take this"),
                   ),
         ],
       ),

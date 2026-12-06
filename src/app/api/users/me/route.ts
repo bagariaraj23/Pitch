@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getViewer } from "@/lib/auth";
+import { getViewer, publicUserSelect, toPublicUser } from "@/lib/auth";
 import { cacheDel } from "@/lib/cache";
-import { blockedOrigin, error, json } from "@/lib/http";
+import { blockedOrigin, error, fromError, json } from "@/lib/http";
 import { cleanText, safeHttpUrl } from "@/lib/security";
+import { birthdayFields } from "@/lib/profile";
 import { listOccasionsFor } from "@/lib/occasions";
 
 const patchSchema = z.object({
@@ -13,6 +14,10 @@ const patchSchema = z.object({
   dislikes: z.string().max(280).optional(),
   sizes: z.string().max(120).optional(),
   city: z.string().max(80).optional(),
+  giftNote: z.string().max(240).optional(),
+  birthdayDay: z.number().int().min(1).max(31).nullable().optional(),
+  birthdayMonth: z.number().int().min(1).max(12).nullable().optional(),
+  listed: z.boolean().optional(),
 });
 
 export async function GET(request: Request) {
@@ -37,6 +42,14 @@ export async function PATCH(request: Request) {
   if (!viewer) return error("Sign in first.", 401);
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Check the profile fields and try again.");
+  let birthday: { birthdayDay: number | null; birthdayMonth: number | null } | undefined;
+  if (parsed.data.birthdayDay !== undefined || parsed.data.birthdayMonth !== undefined) {
+    try {
+      birthday = birthdayFields(parsed.data.birthdayDay, parsed.data.birthdayMonth);
+    } catch (err) {
+      return fromError(err);
+    }
+  }
   const user = await prisma.user.update({
     where: { id: viewer.id },
     data: {
@@ -46,20 +59,12 @@ export async function PATCH(request: Request) {
       dislikes: parsed.data.dislikes !== undefined ? cleanText(parsed.data.dislikes, 280) : undefined,
       sizes: parsed.data.sizes !== undefined ? cleanText(parsed.data.sizes, 120) : undefined,
       city: parsed.data.city !== undefined ? cleanText(parsed.data.city, 80) : undefined,
+      giftNote: parsed.data.giftNote !== undefined ? cleanText(parsed.data.giftNote, 240) : undefined,
+      listed: parsed.data.listed,
+      ...birthday,
     },
+    select: publicUserSelect,
   });
   await cacheDel(`profile:${user.handle}`);
-  return json({
-    user: {
-      id: user.id,
-      email: user.email,
-      handle: user.handle,
-      displayName: user.displayName,
-      bio: user.bio,
-      likes: user.likes,
-      dislikes: user.dislikes,
-      sizes: user.sizes,
-      city: user.city,
-    },
-  });
+  return json({ user: toPublicUser(user) });
 }

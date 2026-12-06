@@ -24,7 +24,7 @@ export interface JWTPayload {
   email: string;
 }
 
-const userSelect = {
+export const publicUserSelect = {
   id: true,
   email: true,
   handle: true,
@@ -34,8 +34,15 @@ const userSelect = {
   dislikes: true,
   sizes: true,
   city: true,
+  giftNote: true,
+  birthdayDay: true,
+  birthdayMonth: true,
+  avatarType: true,
+  listed: true,
   createdAt: true,
 } as const;
+
+const userSelect = publicUserSelect;
 
 export type PublicUser = {
   id: string;
@@ -47,6 +54,11 @@ export type PublicUser = {
   dislikes: string;
   sizes: string;
   city: string;
+  giftNote: string;
+  birthdayDay: number | null;
+  birthdayMonth: number | null;
+  hasAvatar: boolean;
+  listed: boolean;
 };
 
 export function toPublicUser(user: {
@@ -59,6 +71,12 @@ export function toPublicUser(user: {
   dislikes: string;
   sizes: string;
   city: string;
+  giftNote: string;
+  birthdayDay: number | null;
+  birthdayMonth: number | null;
+  avatarType?: string;
+  hasAvatar?: boolean;
+  listed?: boolean;
 }): PublicUser {
   return {
     id: user.id,
@@ -70,6 +88,11 @@ export function toPublicUser(user: {
     dislikes: user.dislikes,
     sizes: user.sizes,
     city: user.city,
+    giftNote: user.giftNote,
+    birthdayDay: user.birthdayDay,
+    birthdayMonth: user.birthdayMonth,
+    hasAvatar: user.hasAvatar ?? Boolean(user.avatarType),
+    listed: user.listed ?? true,
   };
 }
 
@@ -127,7 +150,7 @@ export class AuthService {
     return prisma.$transaction(async (tx) => {
       const row = await tx.jWTRefreshToken.findUnique({
         where: { refreshToken: hash },
-        include: { user: true },
+        include: { user: { select: userSelect } },
       });
       if (!row || row.expiresAt < new Date()) {
         if (row) await tx.jWTRefreshToken.delete({ where: { id: row.id } });

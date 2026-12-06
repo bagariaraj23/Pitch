@@ -6,27 +6,67 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/client";
+import { passwordError } from "@/lib/password-policy";
 
 export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/home";
+  const requested = params.get("next") || "/home";
+  const next = requested.startsWith("/") && !requested.startsWith("//") ? requested : "/home";
   const [signingUp, setSigningUp] = useState(mode === "signup");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
+  function switchMode() {
+    setSigningUp((value) => !value);
+    setDisplayName("");
+    setEmail("");
+    setPassword("");
+    setShowPassword(false);
+    setError("");
+  }
+
+  function clearError() {
+    if (error) setError("");
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    const identifier = email.trim();
+    if (!identifier) {
+      setError(signingUp ? "Enter your email." : "Enter your email or the name on your account.");
+      return;
+    }
+    if (signingUp) {
+      if (displayName.trim().length < 2) {
+        setError("Name must be at least 2 characters.");
+        return;
+      }
+      if (!identifier.includes("@")) {
+        setError("Enter a valid email.");
+        return;
+      }
+      const passwordProblem = passwordError(password);
+      if (passwordProblem) {
+        setError(passwordProblem);
+        return;
+      }
+    } else if (!password) {
+      setError("Enter your password.");
+      return;
+    }
+
     setPending(true);
     setError("");
     try {
       await api(signingUp ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
         body: JSON.stringify(
-          signingUp ? { displayName, email, password } : { email, password },
+          signingUp ? { displayName: displayName.trim(), email: identifier, password } : { email: identifier, password },
         ),
       });
       router.push(next);
@@ -40,40 +80,81 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
 
   return (
     <div className="grid gap-8 md:grid-cols-[1.1fr_0.9fr]">
-      <form onSubmit={submit} className="space-y-4">
+      <form key={signingUp ? "signup" : "login"} onSubmit={submit} className="space-y-4" autoComplete={signingUp ? "off" : "on"}>
         <div>
-          <h1 className="text-4xl">{signingUp ? "Make a page" : "Come back in"}</h1>
+          <h1 className="text-4xl">{signingUp ? "Create an account" : "Sign in"}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            The website and the phone app share this sign-in.
+            {signingUp
+              ? "The same account works on the website and the phone."
+              : "Use the email you signed up with, or the name on the account."}
           </p>
         </div>
         {signingUp && (
           <div className="space-y-1.5">
-            <Label htmlFor="name">Your name</Label>
-            <Input id="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required className="h-10" />
+            <Label htmlFor="signup-name">Your name</Label>
+            <Input
+              id="signup-name"
+              name="signup-name"
+              autoComplete="name"
+              value={displayName}
+              onChange={(event) => {
+                setDisplayName(event.target.value);
+                clearError();
+              }}
+              required
+              className="h-10"
+            />
           </div>
         )}
         <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required className="h-10" />
+          <Label htmlFor="account">{signingUp ? "Email" : "Email or name"}</Label>
+          <Input
+            id="account"
+            name={signingUp ? "signup-email" : "username"}
+            type={signingUp ? "email" : "text"}
+            autoComplete={signingUp ? "off" : "username"}
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              clearError();
+            }}
+            required
+            className="h-10"
+          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            type="password"
-            autoComplete={signingUp ? "new-password" : "current-password"}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={8}
-            className="h-10"
-          />
+          <div className="flex gap-2">
+            <Input
+              id="password"
+              name={signingUp ? "new-password" : "password"}
+              type={showPassword ? "text" : "password"}
+              autoComplete={signingUp ? "new-password" : "current-password"}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                clearError();
+              }}
+              required
+              minLength={signingUp ? 8 : 1}
+              className="h-10"
+            />
+            <Button type="button" variant="outline" className="h-10" onClick={() => setShowPassword((value) => !value)}>
+              {showPassword ? "Hide" : "Show"}
+            </Button>
+          </div>
           {signingUp && (
             <p className="text-xs text-muted-foreground">At least 8 characters, with upper and lower case and a number.</p>
           )}
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <p>{error}</p>
+            <button type="button" className="text-xs underline" onClick={() => setError("")}>
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending} className="h-10 px-4">
             {pending ? "One moment" : signingUp ? "Create account" : "Sign in"}
@@ -81,18 +162,18 @@ export function AuthPanel({ mode = "login" }: { mode?: "login" | "signup" }) {
           <button
             type="button"
             className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-            onClick={() => setSigningUp((value) => !value)}
+            onClick={switchMode}
           >
-            {signingUp ? "I already have an account" : "I need an account"}
+            {signingUp ? "I already have an account" : "I need a new account"}
           </button>
         </div>
       </form>
       <aside className="border border-foreground/10 bg-card/70 px-5 py-6">
-        <p className="kicker">How a page starts</p>
+        <p className="kicker">A list, then a link</p>
         <ol className="mt-4 space-y-4 text-sm leading-6">
-          <li>You make the occasion and choose whether the pot names people to the receiver.</li>
-          <li>The group gets the public link. The receiver gets a separate private link.</li>
-          <li>Selected gifts show as selected. Amounts stay with the person who paid, unless the receiver is allowed to see them.</li>
+          <li>Start a list for someone, a swap, or a fund.</li>
+          <li>Paste a shop link. The product, photo, and price land on the list.</li>
+          <li>Someone claims it. Everyone else sees that it is taken.</li>
         </ol>
       </aside>
     </div>

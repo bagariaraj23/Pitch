@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getViewer } from "@/lib/auth";
+import { Portrait } from "@/components/portrait";
 
 export async function SiteHeader() {
   const viewer = await getViewer();
@@ -13,11 +14,15 @@ export async function SiteHeader() {
         <Link href="/home" className="text-muted-foreground hover:text-foreground">
           Yours
         </Link>
+        <Link href="/people" className="text-muted-foreground hover:text-foreground">
+          People
+        </Link>
         <Link href="/occasions/new" className="text-muted-foreground hover:text-foreground">
           New
         </Link>
         {viewer ? (
-          <Link href="/me" className="hover:text-foreground">
+          <Link href="/me" className="inline-flex items-center gap-2 hover:text-foreground">
+            {viewer.hasAvatar && <Portrait small name={viewer.displayName} src={`/api/users/${viewer.handle}/avatar`} />}
             {viewer.displayName.split(" ")[0]}
           </Link>
         ) : (

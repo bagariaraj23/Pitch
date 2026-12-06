@@ -17,8 +17,8 @@ class _CreateScreenState extends State<CreateScreen> {
   final _who = TextEditingController();
   final _email = TextEditingController();
   final _note = TextEditingController();
-  String _type = 'FAREWELL';
-  String _setting = 'OFFICE';
+  String _kind = 'GIFTS';
+  String _celebration = 'BIRTHDAY';
   String _privacy = 'NAMED';
   bool _self = false;
   bool _busy = false;
@@ -36,51 +36,72 @@ class _CreateScreenState extends State<CreateScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('New occasion')),
+      appBar: AppBar(title: const Text('New list')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('One link for the whole group', style: Theme.of(context).textTheme.headlineMedium),
+          Text('What are people giving?', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 8),
+          const Text('A product list, a swap, or a fund. Paste shop links after the list exists.'),
           const SizedBox(height: 12),
-          TextField(controller: _title, decoration: const InputDecoration(labelText: 'What are you calling it')),
-          DropdownButtonFormField(
-            initialValue: _type,
-            decoration: const InputDecoration(labelText: 'Occasion'),
-            items: const [
-              DropdownMenuItem(value: 'FAREWELL', child: Text('Farewell')),
-              DropdownMenuItem(value: 'BIRTHDAY', child: Text('Birthday')),
-              DropdownMenuItem(value: 'WEDDING', child: Text('Wedding')),
-              DropdownMenuItem(value: 'ANNIVERSARY', child: Text('Anniversary')),
-              DropdownMenuItem(value: 'SECRET_SANTA', child: Text('Secret Santa')),
-              DropdownMenuItem(value: 'KITTY', child: Text('Kitty party')),
-              DropdownMenuItem(value: 'TRIP_RETURN', child: Text('Back from a trip')),
-              DropdownMenuItem(value: 'OTHER', child: Text('Other')),
-            ],
-            onChanged: (value) => setState(() => _type = value ?? _type),
+          _KindTile(
+            selected: _kind == 'GIFTS',
+            title: 'Gifts for someone',
+            body: 'They name the products. One person claims each one.',
+            onTap: () => setState(() => _kind = 'GIFTS'),
           ),
-          DropdownButtonFormField(
-            initialValue: _setting,
-            decoration: const InputDecoration(labelText: 'Setting'),
-            items: const [
-              DropdownMenuItem(value: 'OFFICE', child: Text('Office')),
-              DropdownMenuItem(value: 'PERSONAL', child: Text('Personal')),
-              DropdownMenuItem(value: 'FAMILY', child: Text('Family gathering')),
-              DropdownMenuItem(value: 'SMALL_GATHERING', child: Text('Small get-together')),
-            ],
-            onChanged: (value) => setState(() => _setting = value ?? _setting),
+          const SizedBox(height: 8),
+          _KindTile(
+            selected: _kind == 'SWAP',
+            title: 'A swap',
+            body: 'Everyone brings one thing. The list shows what is taken, not who took it.',
+            onTap: () => setState(() => _kind = 'SWAP'),
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('This list is for me'),
-            value: _self,
-            onChanged: (value) => setState(() => _self = value),
+          const SizedBox(height: 8),
+          _KindTile(
+            selected: _kind == 'FUND',
+            title: 'A fund',
+            body: 'Money toward one goal. Products are optional.',
+            onTap: () => setState(() => _kind = 'FUND'),
           ),
-          if (!_self) TextField(controller: _who, decoration: const InputDecoration(labelText: 'Who is it for')),
-          if (!_self)
+          const SizedBox(height: 12),
+          if (_kind == 'GIFTS')
+            DropdownButtonFormField(
+              initialValue: _celebration,
+              decoration: const InputDecoration(labelText: 'Occasion'),
+              items: const [
+                DropdownMenuItem(value: 'BIRTHDAY', child: Text('Birthday')),
+                DropdownMenuItem(value: 'WEDDING', child: Text('Wedding')),
+                DropdownMenuItem(value: 'FAREWELL', child: Text('Farewell')),
+                DropdownMenuItem(value: 'ANNIVERSARY', child: Text('Anniversary')),
+                DropdownMenuItem(value: 'GRADUATION', child: Text('Graduation')),
+                DropdownMenuItem(value: 'NEW_BABY', child: Text('New baby')),
+                DropdownMenuItem(value: 'HOUSEWARMING', child: Text('Housewarming')),
+                DropdownMenuItem(value: 'WISHLIST', child: Text('Just a list')),
+              ],
+              onChanged: (value) => setState(() => _celebration = value ?? _celebration),
+            ),
+          TextField(
+            controller: _title,
+            decoration: InputDecoration(labelText: _kind == 'FUND' ? 'What is the money for' : 'Name the list'),
+          ),
+          if (_kind == 'GIFTS')
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('This list is mine'),
+              value: _self,
+              onChanged: (value) => setState(() => _self = value),
+            ),
+          if (_kind != 'GIFTS' || !_self)
+            TextField(
+              controller: _who,
+              decoration: InputDecoration(labelText: _kind == 'GIFTS' ? 'Who is it for' : _kind == 'FUND' ? 'Who receives it' : 'Group name, optional'),
+            ),
+          if (_kind == 'GIFTS' && !_self)
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Their email', helperText: 'Only this account can claim the page. It is not shown publicly.'),
+              decoration: const InputDecoration(labelText: 'Their email', helperText: 'Only this account can claim the list. It is not shown publicly.'),
             ),
           TextField(controller: _note, decoration: const InputDecoration(labelText: 'A line for the group')),
           const SizedBox(height: 12),
@@ -110,16 +131,19 @@ class _CreateScreenState extends State<CreateScreen> {
                       _error = '';
                     });
                     try {
+                      final gifts = _kind == 'GIFTS';
                       final result = await context.read<ApiService>().postJson('/api/occasions', {
                         'title': _title.text.trim(),
-                        'honoreeName': _self ? 'Me' : _who.text.trim(),
-                        if (!_self) 'honoreeEmail': _email.text.trim(),
-                        'occasionType': _type,
-                        'setting': _setting,
+                        'honoreeName': gifts
+                            ? (_self ? 'Me' : _who.text.trim())
+                            : (_who.text.trim().isEmpty ? (_kind == 'SWAP' ? 'The group' : 'The fund') : _who.text.trim()),
+                        if (gifts && !_self) 'honoreeEmail': _email.text.trim(),
+                        'occasionType': gifts ? _celebration : (_kind == 'SWAP' ? 'SECRET_SANTA' : 'FUND'),
+                        'setting': 'PERSONAL',
                         'note': _note.text,
                         'potPrivacy': _privacy,
-                        'suggestedRupees': [200, 500, 1000],
-                        'selfHonoree': _self,
+                        'suggestedRupees': _kind == 'FUND' ? [500, 1000, 2000] : [500, 1500, 3000],
+                        'selfHonoree': gifts && _self,
                       });
                       final token = result['receiverClaimToken'];
                       if (token is String && context.mounted) {
@@ -139,9 +163,41 @@ class _CreateScreenState extends State<CreateScreen> {
                       if (mounted) setState(() => _busy = false);
                     }
                   },
-            child: const Text('Create the link'),
+            child: const Text('Create the list'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _KindTile extends StatelessWidget {
+  const _KindTile({required this.selected, required this.title, required this.body, required this.onTap});
+
+  final bool selected;
+  final String title;
+  final String body;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? const Color(0xFFDCEADF) : const Color(0xFFFFFBF6),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(body),
+            ],
+          ),
+        ),
       ),
     );
   }

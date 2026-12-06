@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/auth";
 import { listOccasionsFor } from "@/lib/occasions";
-import { formatInr, labelOf, OCCASION_TYPES } from "@/lib/money";
+import { formatInr, occasionLabel } from "@/lib/money";
 
 export default async function YoursPage() {
   const viewer = await getViewer();
   const occasions = viewer ? await listOccasionsFor(viewer.id) : [];
+  const shelfCount = viewer
+    ? await prisma.wishlistItem.count({ where: { ownerId: viewer.id, occasionId: null, status: { not: "REMOVED" } } })
+    : 0;
+  const pageIsThin = Boolean(viewer && !viewer.bio && !viewer.likes && !viewer.dislikes && !viewer.giftNote && shelfCount === 0);
 
   return (
     <main className="mx-auto max-w-3xl px-5 pb-20">
@@ -23,7 +28,7 @@ export default async function YoursPage() {
               <span>
                 <span className="display block text-3xl">{occasion.title}</span>
                 <span className="text-sm text-muted-foreground">
-                  For {occasion.honoreeName} · {labelOf(OCCASION_TYPES, occasion.occasionType)} · {occasion.potPrivacy === "ANONYMOUS" ? "Anonymous pot" : "Visible to the receiver"}
+                  For {occasion.honoreeName} · {occasionLabel(occasion.occasionType)} · {occasion.potPrivacy === "ANONYMOUS" ? "Anonymous pot" : "Visible to the receiver"}
                 </span>
               </span>
               <span className="text-sm">{formatInr(occasion.totalPaise)}</span>
@@ -31,11 +36,27 @@ export default async function YoursPage() {
           </li>
         ))}
       </ul>
-      {viewer && occasions.length === 0 && (
-        <p className="mt-8 text-sm text-muted-foreground">Nothing here yet. Start an occasion and share the link.</p>
+      {viewer && pageIsThin && (
+        <div className="mt-8 max-w-xl">
+          <p className="text-lg">Your page is empty, and that is the place to start.</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Say what you like, what to skip, and a few things you would love to own. None of that creates a list. Friends can read it before anyone plans a birthday.
+          </p>
+          <Link href="/me" className="mt-4 inline-flex text-sm underline underline-offset-4">Fill in your page</Link>
+        </div>
+      )}
+      {viewer && !pageIsThin && (
+        <p className="mt-8 text-sm text-muted-foreground">
+          <Link href={`/u/${viewer.handle}`} className="underline underline-offset-4">Your page</Link>
+          {shelfCount > 0 ? ` has ${shelfCount} ${shelfCount === 1 ? "thing" : "things"} you’d love.` : " is where friends read what you like."}
+          {occasions.length === 0 ? " No list yet, and you don’t need one for that." : ""}
+        </p>
+      )}
+      {viewer && occasions.length === 0 && !pageIsThin && (
+        <p className="mt-3 text-sm text-muted-foreground">When a day comes up, start a list and paste the products for that occasion.</p>
       )}
       <Link href="/occasions/new" className="mt-8 inline-flex text-sm underline underline-offset-4">
-        Start an occasion
+        Start a list
       </Link>
     </main>
   );

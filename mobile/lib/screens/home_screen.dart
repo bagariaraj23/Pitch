@@ -71,7 +71,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Text(auth.signedIn ? 'Yours' : 'Pitch', style: Theme.of(context).textTheme.headlineMedium),
                   if (_error.isNotEmpty) Text(_error),
-                  if (_rows.isEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('No occasions yet.')),
+                  if (_rows.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 16),
+                      child: Text('No lists yet. Start one, then paste the products people should buy.'),
+                    ),
                   for (final row in _rows)
                     InkWell(
                       onTap: () => context.push('/o/${row['code']}'),
@@ -101,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => auth.signedIn ? context.push('/new') : context.push('/login'),
-        label: const Text('New occasion'),
+        label: const Text('New list'),
       ),
     );
   }

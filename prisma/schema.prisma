@@ -13,16 +13,23 @@ model User {
   passwordHash String   @map("password_hash")
   handle       String   @unique
   displayName  String   @map("display_name")
-  bio          String   @default("")
-  likes        String   @default("")
-  dislikes     String   @default("")
-  sizes        String   @default("")
-  city         String   @default("")
-  createdAt    DateTime @default(now()) @map("created_at")
+  bio           String   @default("")
+  likes         String   @default("")
+  dislikes      String   @default("")
+  sizes         String   @default("")
+  city          String   @default("")
+  giftNote      String   @default("") @map("gift_note")
+  birthdayDay   Int?     @map("birthday_day")
+  birthdayMonth Int?     @map("birthday_month")
+  avatarBytes   Bytes?   @map("avatar_bytes")
+  avatarType    String   @default("") @map("avatar_type")
+  listed        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
 
   refreshTokens JWTRefreshToken[]
   organized     Occasion[]       @relation("Organizer")
   honored       Occasion[]       @relation("Honoree")
+  linkedLists   Occasion[]       @relation("LinkedProfile")
   memberships   OccasionMember[]
   items         WishlistItem[]
   claims        Claim[]
@@ -56,6 +63,8 @@ model Occasion {
   honoreeId         String?  @map("honoree_id")
   honoree           User?    @relation("Honoree", fields: [honoreeId], references: [id])
   honoreeName       String   @map("honoree_name")
+  linkedUserId      String?  @map("linked_user_id")
+  linkedUser        User?    @relation("LinkedProfile", fields: [linkedUserId], references: [id], onDelete: SetNull)
   honoreeEmail      String?  @map("honoree_email")
   honoreeInviteHash String?  @map("honoree_invite_hash")
   status         OccasionStatus  @default(OPEN)
@@ -73,6 +82,7 @@ model Occasion {
   @@index([organizerId])
   @@index([honoreeId])
   @@index([honoreeEmail])
+  @@index([linkedUserId])
   @@map("occasions")
 }
 
@@ -96,6 +106,10 @@ model WishlistItem {
   occasion    Occasion?    @relation(fields: [occasionId], references: [id], onDelete: Cascade)
   title       String
   url         String       @default("")
+  imageUrl    String       @default("") @map("image_url")
+  imageType   String       @default("") @map("image_type")
+  image       ItemImage?
+  merchant    String       @default("")
   note        String       @default("")
   amountPaise Int          @map("amount_paise")
   priceBand   PriceBand    @map("price_band")
@@ -110,6 +124,15 @@ model WishlistItem {
   @@index([occasionId])
   @@index([ownerId])
   @@map("wishlist_items")
+}
+
+model ItemImage {
+  itemId String       @id @map("item_id")
+  item   WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  bytes  Bytes
+  type   String
+
+  @@map("item_images")
 }
 
 model Claim {
@@ -171,6 +194,11 @@ enum OccasionType {
   KITTY
   TRIP_RETURN
   OTHER
+  GRADUATION
+  NEW_BABY
+  HOUSEWARMING
+  WISHLIST
+  FUND
 }
 
 enum OccasionSetting {

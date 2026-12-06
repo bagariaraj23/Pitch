@@ -16,6 +16,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final TextEditingController _likes;
   late final TextEditingController _dislikes;
   late final TextEditingController _city;
+  late final TextEditingController _bio;
+  late final TextEditingController _giftNote;
   String _message = '';
 
   @override
@@ -25,6 +27,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _likes = TextEditingController(text: user['likes'] as String? ?? '');
     _dislikes = TextEditingController(text: user['dislikes'] as String? ?? '');
     _city = TextEditingController(text: user['city'] as String? ?? '');
+    _bio = TextEditingController(text: user['bio'] as String? ?? '');
+    _giftNote = TextEditingController(text: user['giftNote'] as String? ?? '');
   }
 
   @override
@@ -32,6 +36,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _likes.dispose();
     _dislikes.dispose();
     _city.dispose();
+    _bio.dispose();
+    _giftNote.dispose();
     super.dispose();
   }
 
@@ -48,17 +54,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Text('@${user['handle']}', style: Theme.of(context).textTheme.bodySmall),
+          const Text('This page is you. It is not a list.'),
+          TextField(controller: _bio, decoration: const InputDecoration(labelText: 'A little about you'), maxLines: 2),
           TextField(controller: _city, decoration: const InputDecoration(labelText: 'City')),
           TextField(controller: _likes, decoration: const InputDecoration(labelText: 'Likes'), maxLines: 2),
           TextField(controller: _dislikes, decoration: const InputDecoration(labelText: 'Please don’t get me'), maxLines: 2),
+          TextField(controller: _giftNote, decoration: const InputDecoration(labelText: 'What a good gift looks like'), maxLines: 2),
           if (_message.isNotEmpty) Text(_message),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () async {
               await context.read<ApiService>().dio.patch('/api/users/me', data: {
+                'bio': _bio.text,
                 'likes': _likes.text,
                 'dislikes': _dislikes.text,
                 'city': _city.text,
+                'giftNote': _giftNote.text,
               });
               setState(() => _message = 'Saved.');
             },

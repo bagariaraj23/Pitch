@@ -1,6 +1,6 @@
 # Pitch
 
-A shared page for a gift. Someone lists what they actually want. Everyone else selects a gift or chips in. Selected gifts stay marked so two people do not buy the same thing.
+A shared list for a gift. Paste a shop link and the product — name, photo, and price — shows up for everyone with the link. Someone claims it, and the list marks it taken so it is not bought twice.
 
 There are two clients on one API, in the same shape as a Next.js backend plus a Flutter app:
 
@@ -20,7 +20,17 @@ Chip-ins are never shown to other gifters.
 
 A selected gift shows as **Selected** to everyone. Only the receiver sees the name of the person who selected it. The person who selected it sees “You selected this.”
 
-The receiver is not an open button. The organizer sets their email, and Pitch shows a one-time private link. Only that email or that link can claim the page. On a named pot, claiming it is what reveals who paid.
+The receiver is not an open button. The organizer sets their email, and Pitch shows a one-time private link. Only that email or that link can claim the page, and the organizer cannot claim it themselves. After they join, signing in on the public page is enough. The organizer can make a new private link until then. The organizer sees who is bringing each gift. The receiver sees that a gift is taken, not who. On a named pot, only the receiver sees who paid.
+
+## A page before a list
+
+A signed-in person has a page at `/u/their-handle` before anyone makes an occasion. It holds a photo, a short bio, likes, things to skip, sizes, what a good gift looks like, and a birthday month and day (no year). Things they would love to own sit on that page as a shelf. Those are not an occasion list. Friends see when one is taken, not who is bringing it.
+
+People (`/people`, signed in) lists friends from lists you already share, then other pages that have been filled in. A person can untick “Show my page on People”. The direct link still opens the page, and someone making a list can still find them by name.
+
+Pasting a product link fills the name, photo, and price when that shop sends a normal page preview. Pitch then downloads the photo, checks that it is a JPEG, PNG, or WebP, strips location data, and keeps its own copy so the thumbnail still shows later. The same paste works on a person’s shelf and when adding a product to a list.
+
+Blinkit, Flipkart, Amazon, Zepto, Myntra, Nykaa, Ajio, Meesho, BigBasket, JioMart, Swiggy Instamart, and the other large shops usually answer a server with a bot check. The shareable link has the product name in the address and no picture. A browser on this machine hits the same wall. In that case Pitch keeps the name and the link, and you add a photo of your own (under 1.2 MB). Profile photos work the same way: the file is checked, location data is removed, and Pitch serves it. There is no Cloudinary account in this app. Cloudinary in a travel app signs an upload the phone sends itself; it does not fetch a shop’s product image.
 
 ## Run the website
 
