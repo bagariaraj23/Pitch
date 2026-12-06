@@ -72,8 +72,9 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: SafeArea(
+        child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
           Text(_signup ? 'Create an account' : 'Sign in', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 8),
@@ -156,6 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           TextButton(onPressed: _switchMode, child: Text(_signup ? 'I already have an account' : 'I need a new account')),
         ],
+        ),
       ),
     );
   }

@@ -68,12 +68,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: _loading
+      body: SafeArea(
+        bottom: false,
+        child: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
                   Text(auth.signedIn ? 'Yours' : 'Uphaar', style: Theme.of(context).textTheme.headlineMedium),
                   if (_error.isNotEmpty) Text(_error),
@@ -109,9 +111,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => auth.signedIn ? context.push('/new') : context.push('/login'),
-        label: const Text('New list'),
       ),
     );
   }
