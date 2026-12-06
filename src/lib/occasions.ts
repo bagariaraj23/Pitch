@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import type { ItemKind, ItemPriority, OccasionSetting, OccasionType, PotPrivacy } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { bandForAmount, hidesClaimer } from "@/lib/money";
-import { shortId, slugify, type PublicUser } from "@/lib/auth";
+import { slugify, type PublicUser } from "@/lib/auth";
+import { LIST_CAP, OCCASION_ITEM_CAP } from "@/lib/limits";
 import { AuthorizationError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { publicImageUrl } from "@/lib/item-image";
 import { cleanText, hashToken, requireSafeHttpUrl, safeEqual, safeHttpUrl } from "@/lib/security";
@@ -58,29 +59,29 @@ export async function ensureContributor(occasionId: string, userId: string, orga
   });
 }
 
+export function publicCode(title: string) {
+  const slug = slugify(title).slice(0, 32);
+  const secret = randomBytes(9).toString("base64url");
+  return `${slug}-${secret}`;
+}
+
 export async function getOccasionView(code: string, viewer: PublicUser | null, claimToken?: string | null) {
   const occasion = await prisma.occasion.findUnique({
     where: { code },
     include: {
       organizer: person,
       honoree: person,
-      linkedUser: { select: { handle: true, displayName: true, city: true, avatarType: true, likes: true } },
+      linkedUser: { select: { handle: true, displayName: true, city: true, avatarType: true, likes: true, listed: true } },
       items: {
         where: { status: { not: "REMOVED" } },
         orderBy: { createdAt: "asc" },
         include: {
           claims: {
             where: { status: "active" },
+            orderBy: { createdAt: "asc" },
+            take: 1,
             include: { claimer: person },
           },
-        },
-      },
-      contributions: {
-        where: { status: "paid" },
-        orderBy: { createdAt: "desc" },
-        include: {
-          contributor: person,
-          item: { select: { id: true, title: true } },
         },
       },
     },
@@ -96,15 +97,50 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
 
   const access = accessFor(occasion, viewer?.id ?? null, Boolean(member));
   const role = access.role;
-  const paid = occasion.contributions;
-  const totalPaise = paid.reduce((sum, row) => sum + row.amountPaise, 0);
   const seeBreakdown = role === "honoree" && occasion.potPrivacy === "NAMED";
   const revealGivers = access.isOrganizer && !access.isHonoree && !hidesClaimer(occasion.occasionType);
+
+  const [totals, funded] = await Promise.all([
+    prisma.contribution.aggregate({
+      where: { occasionId: occasion.id, status: "paid" },
+      _sum: { amountPaise: true },
+      _count: true,
+    }),
+    prisma.contribution.groupBy({
+      by: ["itemId"],
+      where: { occasionId: occasion.id, status: "paid", itemId: { not: null } },
+      _sum: { amountPaise: true },
+    }),
+  ]);
+  const totalPaise = totals._sum.amountPaise ?? 0;
+  const chipInCount = totals._count;
+  const fundedByItem = new Map(funded.map((row) => [row.itemId, row._sum.amountPaise ?? 0]));
+
+  const paidRows =
+    seeBreakdown || viewer
+      ? await prisma.contribution.findMany({
+          where: {
+            occasionId: occasion.id,
+            status: "paid",
+            ...(seeBreakdown || !viewer ? {} : { contributorId: viewer.id }),
+          },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            amountPaise: true,
+            note: true,
+            createdAt: true,
+            contributorId: true,
+            item: { select: { title: true } },
+            contributor: person,
+          },
+        })
+      : [];
 
   const items = occasion.items.map((item) => {
     const claim = item.claims[0] ?? null;
     const selected = item.status === "CLAIMED" || item.status === "PURCHASED";
-    const fundedPaise = paid.filter((row) => row.itemId === item.id).reduce((sum, row) => sum + row.amountPaise, 0);
+    const fundedPaise = fundedByItem.get(item.id) ?? 0;
     return {
       id: item.id,
       title: item.title,
@@ -128,7 +164,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
   });
 
   const myContributions = viewer
-    ? paid
+    ? paidRows
         .filter((row) => row.contributorId === viewer.id)
         .map((row) => ({
           id: row.id,
@@ -140,7 +176,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
     : [];
 
   const breakdown = seeBreakdown
-    ? paid.map((row) => ({
+    ? paidRows.map((row) => ({
         id: row.id,
         amountPaise: row.amountPaise,
         note: row.note,
@@ -154,7 +190,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
     : null;
 
   const emailMatches = Boolean(
-    viewer && occasion.honoreeEmail && viewer.email.toLowerCase() === occasion.honoreeEmail,
+    viewer?.emailVerified && occasion.honoreeEmail && viewer.email.toLowerCase() === occasion.honoreeEmail,
   );
   const tokenMatches = inviteMatches(occasion.honoreeInviteHash, claimToken);
   const profileMatches = Boolean(viewer && occasion.linkedUserId && viewer.id === occasion.linkedUserId);
@@ -182,15 +218,16 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
       eventAt: occasion.eventAt ? occasion.eventAt.toISOString().slice(0, 10) : null,
       honoreeName: occasion.honoreeName,
       honoree: occasion.honoree,
-      linkedProfile: occasion.linkedUser
-        ? {
-            handle: occasion.linkedUser.handle,
-            displayName: occasion.linkedUser.displayName,
-            city: occasion.linkedUser.city,
-            hasAvatar: Boolean(occasion.linkedUser.avatarType),
-            likes: occasion.linkedUser.likes,
-          }
-        : null,
+      linkedProfile:
+        occasion.linkedUser?.listed
+          ? {
+              handle: occasion.linkedUser.handle,
+              displayName: occasion.linkedUser.displayName,
+              city: occasion.linkedUser.city,
+              hasAvatar: Boolean(occasion.linkedUser.avatarType),
+              likes: occasion.linkedUser.likes,
+            }
+          : null,
       organizer: { displayName: occasion.organizer.displayName, handle: occasion.organizer.handle },
       status: occasion.status,
       potPrivacy: occasion.potPrivacy,
@@ -200,7 +237,7 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
     },
     pot: {
       totalPaise,
-      chipInCount: paid.length,
+      chipInCount,
     },
     items,
     breakdown,
@@ -211,15 +248,32 @@ export async function getOccasionView(code: string, viewer: PublicUser | null, c
 export async function listOccasionsFor(userId: string) {
   const rows = await prisma.occasionMember.findMany({
     where: { userId },
-    include: {
+    orderBy: { occasion: { eventAt: "asc" } },
+    select: {
+      role: true,
       occasion: {
-        include: {
-          contributions: { where: { status: "paid" }, select: { amountPaise: true } },
+        select: {
+          id: true,
+          code: true,
+          title: true,
+          honoreeName: true,
+          occasionType: true,
+          setting: true,
+          eventAt: true,
+          potPrivacy: true,
+          status: true,
+          honoreeId: true,
         },
       },
     },
-    orderBy: { occasion: { eventAt: "asc" } },
   });
+  if (rows.length === 0) return [];
+  const sums = await prisma.contribution.groupBy({
+    by: ["occasionId"],
+    where: { occasionId: { in: rows.map((row) => row.occasion.id) }, status: "paid" },
+    _sum: { amountPaise: true },
+  });
+  const totalById = new Map(sums.map((row) => [row.occasionId, row._sum.amountPaise ?? 0]));
   return rows.map((row) => ({
     code: row.occasion.code,
     title: row.occasion.title,
@@ -230,7 +284,7 @@ export async function listOccasionsFor(userId: string) {
     potPrivacy: row.occasion.potPrivacy,
     status: row.occasion.status,
     role: row.occasion.honoreeId === userId ? "HONOREE" : row.role,
-    totalPaise: row.occasion.contributions.reduce((sum, item) => sum + item.amountPaise, 0),
+    totalPaise: totalById.get(row.occasion.id) ?? 0,
   }));
 }
 
@@ -249,12 +303,16 @@ export async function createOccasion(input: {
   honoreeEmail: string | null;
   linkedHandle?: string | null;
 }) {
-  const base = slugify(input.title);
-  let code = base;
-  for (let i = 0; i < 5; i += 1) {
-    const exists = await prisma.occasion.findUnique({ where: { code } });
+  const owned = await prisma.occasion.count({ where: { organizerId: input.organizerId } });
+  if (owned >= LIST_CAP) {
+    throw new ValidationError(`You can organize ${LIST_CAP} lists. That is the limit for one account.`);
+  }
+
+  let code = publicCode(input.title);
+  for (let i = 0; i < 4; i += 1) {
+    const exists = await prisma.occasion.findUnique({ where: { code }, select: { id: true } });
     if (!exists) break;
-    code = `${base}-${shortId()}`;
+    code = publicCode(input.title);
   }
 
   let selfHonoree = input.selfHonoree;
@@ -322,6 +380,12 @@ export async function addItem(input: {
   kind: ItemKind;
   priority: ItemPriority;
 }) {
+  const existing = await prisma.wishlistItem.count({
+    where: { occasionId: input.occasionId, status: { not: "REMOVED" } },
+  });
+  if (existing >= OCCASION_ITEM_CAP) {
+    throw new ValidationError(`A list holds ${OCCASION_ITEM_CAP} gifts. Remove one to add another.`);
+  }
   return prisma.wishlistItem.create({
     data: {
       occasionId: input.occasionId,
@@ -455,7 +519,7 @@ export async function claimHonoree(code: string, user: PublicUser, token?: strin
   }
   if (occasion.honoreeId === user.id) return;
 
-  const emailMatches = Boolean(occasion.honoreeEmail && occasion.honoreeEmail === user.email.toLowerCase());
+  const emailMatches = Boolean(user.emailVerified && occasion.honoreeEmail && occasion.honoreeEmail === user.email.toLowerCase());
   const tokenMatches = inviteMatches(occasion.honoreeInviteHash, token);
   const profileMatches = occasion.linkedUserId === user.id;
   if (occasion.organizerId === user.id) {
