@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { AuthService, publicUserSelect, shortId, slugify, toPublicUser } from "@/lib/auth";
+import { AuthService, sessionUserSelect, shortId, slugify, toPublicUser } from "@/lib/auth";
 import { GoogleNotConfiguredError, GoogleVerifyTimeoutError, googleClientIds, verifyGoogleIdToken } from "@/lib/google-auth";
 import { blockedOrigin, error, fromError, json, withSession } from "@/lib/http";
 import { cleanText } from "@/lib/security";
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 
     const bySubject = await prisma.user.findUnique({
       where: { googleSub: identity.sub },
-      select: publicUserSelect,
+      select: sessionUserSelect,
     });
     if (bySubject) return startSession(bySubject);
 
@@ -83,8 +83,9 @@ export async function POST(request: Request) {
         listed: false,
         passwordHash: null,
         googleSub: identity.sub,
+        accountReady: false,
       },
-      select: publicUserSelect,
+      select: sessionUserSelect,
     });
     return startSession(user, 201);
   } catch (err) {
