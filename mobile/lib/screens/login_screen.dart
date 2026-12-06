@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../config/app_config.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 
@@ -19,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _signup = false;
   bool _busy = false;
   bool _obscure = true;
+  bool _ofAge = false;
   String _error = '';
 
   void _switchMode() {
@@ -29,6 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _signup = !_signup;
       _error = '';
       _obscure = true;
+      _ofAge = false;
     });
   }
 
@@ -120,15 +123,46 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ),
+          if (_signup || AppConfig.googleClientId.isNotEmpty)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _ofAge,
+              onChanged: _busy ? null : (value) => setState(() => _ofAge = value ?? false),
+              title: const Text('I am 16 or older.'),
+              subtitle: const Text('Uphaar does not ask for a birth year.'),
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
           const SizedBox(height: 12),
           FilledButton(
-            onPressed: _busy
+            onPressed: _busy || (_signup && !_ofAge)
                 ? null
                 : () => _run(() => _signup
                     ? auth.signup(_name.text.trim(), _email.text.trim(), _password.text)
                     : auth.login(_email.text.trim(), _password.text)),
             child: Text(_signup ? 'Create account' : 'Sign in'),
           ),
+          if (AppConfig.googleClientId.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _busy || !_ofAge
+                  ? null
+                  : () async {
+                      setState(() {
+                        _busy = true;
+                        _error = '';
+                      });
+                      try {
+                        final joined = await auth.signInWithGoogle(ofAge: true);
+                        if (joined && mounted) context.go('/');
+                      } catch (error) {
+                        if (mounted) setState(() => _error = context.read<ApiService>().messageOf(error));
+                      } finally {
+                        if (mounted) setState(() => _busy = false);
+                      }
+                    },
+              child: const Text('Continue with Google'),
+            ),
+          ],
           TextButton(onPressed: _switchMode, child: Text(_signup ? 'I already have an account' : 'I need a new account')),
         ],
       ),

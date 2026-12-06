@@ -108,6 +108,11 @@ class ApiService {
       if (data is Map && data['error'] is String) return data['error'] as String;
       return 'Could not reach Uphaar.';
     }
+    if (error is Exception) {
+      const prefix = 'Exception: ';
+      final text = error.toString();
+      if (text.startsWith(prefix) && text.length > prefix.length) return text.substring(prefix.length);
+    }
     return 'Something went wrong.';
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/api_service.dart';
+import '../services/google_sign_in_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider(this.api);
@@ -39,8 +40,25 @@ class AuthProvider extends ChangeNotifier {
       'displayName': name,
       'email': email,
       'password': password,
+      'ofAge': true,
     });
     await _keep(data);
+  }
+
+  /// Returns false when the person closes the Google account picker.
+  Future<bool> signInWithGoogle({required bool ofAge}) async {
+    final result = await GoogleSignInService().signInWithAccountPicker();
+    if (result is GoogleSignInNativeCancelled) return false;
+    if (result is! GoogleSignInNativeSuccess) {
+      final message = result is GoogleSignInNativeFailure ? result.message : 'Google sign-in failed.';
+      throw Exception(message);
+    }
+    final data = await api.postJson('/api/auth/google', {
+      'idToken': result.idToken,
+      if (ofAge) 'ofAge': true,
+    });
+    await _keep(data);
+    return true;
   }
 
   Future<void> logout() async {
